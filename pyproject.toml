@@ -39,7 +39,7 @@ dev = [
     "deptry",
     "interrogate",
     "poethepoet",
-    "zensical>=0.1.5",
+    "zensical>=0.1.6",
 ]
 
 [tool.ruff]
