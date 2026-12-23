@@ -8,7 +8,13 @@ the state; a lead session makes the judgment calls; worker sessions do the rest.
 ```
 uv tool install --editable ~/git/orch   # or: uv run --project ~/git/orch orch ...
 orch guide                              # start here: instructions for the agent/you
+orch --version                          # e.g. orch 0.1.7
 ```
+
+Every merge to main bumps the patch version and tags it `vX.Y.Z`
+(`.github/workflows/version.yml`). The version is read from `orch/__init__.py` at
+runtime, so with an editable install `git pull` alone updates what `orch --version`
+prints; compare it with the newest tag to see whether the latest orch is running.
 
 In a project repo:
 
