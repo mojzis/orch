@@ -18,6 +18,7 @@ process learnings, the handoff from the previous phase.
    staged-only commit hook misses cross-file breakage. Never use `--no-verify`.
 3. Write the tests the brief asks for. Do not weaken, skip, xfail or delete an existing
    test, and do not edit `QA.md` or any confirmed oracle: orch's gate rejects those.
+   The one exception: delete the tests the brief lists under "Deleted tests".
 4. A run against real data or a paid API is **exploratory**: follow the brief's probe
    and budget rules, commit nothing it produces, and report what you saw.
 5. A credential failure means stop and report it in `unresolved_issues`, starting

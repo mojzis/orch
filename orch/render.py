@@ -28,6 +28,19 @@ def log_entry(key: str, role: str, session: str, cost: float, report: Any) -> st
     )
 
 
+def _do_not_restore(waived: list[str]) -> list[str]:
+    if not waived:
+        return []
+    return [
+        "",
+        "## Do NOT restore",
+        "",
+        "These test deletions are allowed; the gate accepts them:",
+        "",
+        *[f"- `{w}`" for w in waived],
+    ]
+
+
 def gate_fix_brief(gate: GateResult, phase_brief: str) -> str:
     lines = [
         "# Fix brief: the gate failed",
@@ -54,6 +67,7 @@ def gate_fix_brief(gate: GateResult, phase_brief: str) -> str:
         "",
         "- add skip/xfail, delete tests, or edit QA.md to get past the gate",
     ]
+    lines += _do_not_restore(gate.waived)
     return "\n".join(lines) + "\n"
 
 
@@ -64,7 +78,9 @@ def findings_of(reports: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
     return out
 
 
-def plain_fix_brief(reports: dict[str, dict[str, Any]], phase_brief: str) -> str:
+def plain_fix_brief(
+    reports: dict[str, dict[str, Any]], phase_brief: str, waived: list[str]
+) -> str:
     """Without a lead (small scenario): every finding of a `fix` report is must-fix."""
     lines = ["# Fix brief", "", f"Phase brief: `{phase_brief}`", "", "## Must fix", ""]
     for name, rep in reports.items():
@@ -80,10 +96,13 @@ def plain_fix_brief(reports: dict[str, dict[str, Any]], phase_brief: str) -> str
                 "",
             ]
     lines += ["## Do NOT fix", "", "- anything not listed above"]
+    lines += _do_not_restore(waived)
     return "\n".join(lines) + "\n"
 
 
-def triage_fix_brief(triage: dict[str, Any], phase_brief: str) -> str:
+def triage_fix_brief(
+    triage: dict[str, Any], phase_brief: str, waived: list[str]
+) -> str:
     lines = ["# Fix brief", "", f"Phase brief: `{phase_brief}`", ""]
     for heading, key in (("Must fix", "must_fix"), ("Also fix", "also_fix")):
         lines += [f"## {heading}", ""]
@@ -103,6 +122,7 @@ def triage_fix_brief(triage: dict[str, Any], phase_brief: str) -> str:
     dnf = triage.get("do_not_fix") or []
     lines += [f"- {' = '.join(d['ids'])}: {d['reason']}" for d in dnf] or ["(none)"]
     lines += ["", "Anything not listed above is out of scope for this fix."]
+    lines += _do_not_restore(waived)
     return "\n".join(lines) + "\n"
 
 

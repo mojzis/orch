@@ -34,6 +34,17 @@ does not last.
 3. `130`, **paused** by Ctrl+C: `orch run` resumes the interrupted session.
 4. `3`, **blocked**: fix rounds used up. Fix by hand on the run branch and commit,
    or edit the brief, then `orch run` reruns the phase from the gate.
+   If the gate rejects a deleted test the phase requires, list it in the brief:
+
+   ```markdown
+   ## Deleted tests
+
+   - `tests/test_old.py`
+   - `tests/test_cli.py::test_old_flag`
+   ```
+
+   A path allows deleting that whole file, `path::test_name` one test; every
+   other deleted test still fails the gate. Triage can record the same waivers.
 5. `3`, **needs-replan**: edit `docs/pitch.md` or the outline, then
    `orch plan --from N`.
 6. `3`, **failed**: a session crashed twice. Read `<run>/phases/NN-*/log.md`, then

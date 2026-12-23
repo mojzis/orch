@@ -38,7 +38,7 @@ what earlier ones learned.
 | --- | --- | --- |
 | Brief | lead, then plan review | Goal, acceptance criteria, functional QA, baseline |
 | Dev | fresh session | Implements the brief with tests, in small commits |
-| Gate | code, no model | `gate_cmd`, plus diff checks: no new skips, no deleted tests |
+| Gate | code, no model | `gate_cmd`, plus diff checks: no new skips, no deleted tests unless the brief or triage waives them |
 | Add checks | lead | Turns each deviation into one extra check |
 | Review ‖ QA | two fresh sessions | In parallel, each in its own worktree |
 | Triage | lead | Ship, or write a fix brief |

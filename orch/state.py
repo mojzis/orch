@@ -49,6 +49,8 @@ class Phase:
     fix_round: int = 0
     attempt: int = 0  # bumped when a blocked phase is reopened
     deferred: list[str] = field(default_factory=list)  # finding ids in the backlog
+    # test deletions triage allowed: "path" or "path::test_name"
+    waived_tests: list[str] = field(default_factory=list)
     lead_session: str | None = None
     lead_cost_total: float = 0.0
     sessions: list[SessionRecord] = field(default_factory=list)

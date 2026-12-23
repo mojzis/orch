@@ -41,4 +41,8 @@ The `brief` is markdown with these sections, in order:
   control. Each check starts with the requirement id it proves (`R2: ...`), if any.
   A browser check for UI phases. A check for new behaviour must fail today
 - **Tests to write**
+- **Deleted tests**: only if this phase removes code whose tests must go too. One
+  bullet per deletion, starting with the exact path in backticks:
+  `path/to/test_x.py` (the whole file goes) or `path/to/test_x.py::test_name` (one
+  test cut from a file that stays). orch's gate rejects every other deleted test
 - **Baseline**: test count, coverage and check status right now (run them)

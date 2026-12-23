@@ -19,6 +19,9 @@ Check, and report each problem as a finding (`blocking` true/false):
    what it should do), not `cannot_run`; `cannot_run` means the check itself is
    broken (wrong command, missing tool, no fixture).
 3. **Faithful** to the pitch, the no-gos and the decisions.
-4. **Fits one session.**
+4. **Deleted tests.** If the brief removes code, each test that must go with it is
+   listed under "Deleted tests" (a missing one is blocking: the gate would reject the
+   deletion), and nothing is listed that the phase does not require deleting.
+5. **Fits one session.**
 
 `ok` is true only when there is no blocking finding.

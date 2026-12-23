@@ -5,6 +5,7 @@ from __future__ import annotations
 import fnmatch
 import re
 import subprocess
+from collections.abc import Collection
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
@@ -16,6 +17,8 @@ SKIP_RE = re.compile(
     r"@unittest\.(skip|expectedFailure)|\b(it|test|describe)\.(skip|todo)\(|\bxit\(",
 )
 TEST_FN_RE = re.compile(r"^\s*(?:async\s+)?def\s+(test_\w+)")
+WAIVED_HEADING_RE = re.compile(r"^#+\s*deleted tests\s*$", re.I)
+WAIVED_ITEM_RE = re.compile(r"^\s*[-*]\s+(?:`([^`]+)`|(\S+))")
 OUTPUT_TAIL = 4000
 
 
@@ -26,6 +29,7 @@ class GateResult:
     returncode: int | None
     output: str
     violations: list[str] = field(default_factory=list)
+    waived: list[str] = field(default_factory=list)  # deletions that were allowed
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -42,19 +46,36 @@ def _matches(path: str, globs: list[str]) -> bool:
     return any(fnmatch.fnmatch(path, g) for g in globs)
 
 
-def diff_violations(
+def waived_in_brief(text: str) -> list[str]:
+    """The test deletions a phase brief requires: the bullets of its
+    "Deleted tests" section, each `path` (the whole file) or `path::test_name`."""
+    out: list[str] = []
+    inside = False
+    for line in text.splitlines():
+        if line.startswith("#"):
+            inside = bool(WAIVED_HEADING_RE.match(line))
+        elif inside and (m := WAIVED_ITEM_RE.match(line)):
+            out.append(m.group(1) or m.group(2))
+    return out
+
+
+def diff_violations(  # noqa: PLR0913 -- what to compare, and the repo's rules
     cwd: Path,
     base: str,
     test_globs: list[str],
     protected: list[str],
     dirty: list[str] | None = None,
+    *,
+    waived: Collection[str] = (),
 ) -> list[str]:
     """The not-evidence checks: a new skip/xfail, a deleted test, a session's edit
     to QA.md or another protected file (orch's config, briefs, templates), and
-    uncommitted changes."""
+    uncommitted changes. `waived` test deletions are skipped, and only those: a
+    `path` covers a file that is gone, not tests cut from a file that is kept."""
     out: list[str] = []
-    for status, path in gitops.name_status(cwd, base):
-        if status == "D" and _matches(path, test_globs):
+    gone = {p for status, p in gitops.name_status(cwd, base) if status == "D"}
+    for path in sorted(gone):
+        if _matches(path, test_globs) and path not in waived:
             out.append(f"deleted test file {path}")
     for path in sorted(gitops.files_in_session_commits(cwd, base)):
         if _matches(path, protected):
@@ -62,8 +83,13 @@ def diff_violations(
     for path, line in gitops.added_lines(cwd, base):
         if SKIP_RE.search(line):
             out.append(f"new skip/xfail in {path}: {line.strip()[:120]}")
-    removed = _test_names(gitops.removed_lines(cwd, base), test_globs)
-    added = _test_names(gitops.added_lines(cwd, base), test_globs)
+    removed = {
+        name
+        for path, name in _tests(gitops.removed_lines(cwd, base), test_globs)
+        if not (path in gone and path in waived) and f"{path}::{name}" not in waived
+    }
+    # by name: a test moved to another file is kept
+    added = {name for _, name in _tests(gitops.added_lines(cwd, base), test_globs)}
     out += [f"deleted test {name}" for name in sorted(removed - added)]
     if dirty is None:
         dirty = gitops.dirty_files(cwd)
@@ -73,14 +99,15 @@ def diff_violations(
     return out
 
 
-def _test_names(lines: list[tuple[str, str]], test_globs: list[str]) -> set[str]:
-    names = set()
+def _tests(lines: list[tuple[str, str]], test_globs: list[str]) -> set[tuple[str, str]]:
+    """(path, test name) for every test function defined in `lines`."""
+    tests = set()
     for path, line in lines:
         if not _matches(path, test_globs):
             continue
         if m := TEST_FN_RE.match(line):
-            names.add(m.group(1))  # by name: a test moved to another file is kept
-    return names
+            tests.add((path, m.group(1)))
+    return tests
 
 
 @dataclass(frozen=True)
@@ -104,7 +131,9 @@ class GateSpec:
         )
 
 
-def run_gate(cwd: Path, spec: GateSpec, base: str) -> GateResult:
+def run_gate(
+    cwd: Path, spec: GateSpec, base: str, waived: Collection[str] = ()
+) -> GateResult:
     gate_cmd, timeout_s = spec.cmd, spec.timeout_s
     dirty = [  # before the command makes its own files
         p for p in gitops.dirty_files(cwd) if not _matches(p, list(spec.dirty_ignore))
@@ -128,7 +157,7 @@ def run_gate(cwd: Path, spec: GateSpec, base: str) -> GateResult:
         except subprocess.TimeoutExpired:
             code, output = -1, f"timed out after {timeout_s}s"
     violations = diff_violations(
-        cwd, base, list(spec.test_globs), list(spec.protected), dirty
+        cwd, base, list(spec.test_globs), list(spec.protected), dirty, waived=waived
     )
     return GateResult(
         ok=code in (0, None) and not violations,
@@ -136,4 +165,5 @@ def run_gate(cwd: Path, spec: GateSpec, base: str) -> GateResult:
         returncode=code,
         output=output,
         violations=violations,
+        waived=list(waived),
     )
