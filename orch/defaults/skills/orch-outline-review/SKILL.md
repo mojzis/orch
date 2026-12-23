@@ -15,5 +15,7 @@ Report a finding (`blocking` true/false) for each problem:
   without `real-data` is blocking)
 - an order that would leave the gate red after some phase
 - a change to a default scenario, model or effort without a reason
+- a planned role that does not fit its phase (an artist on a phase nobody sees), or
+  a phase that plainly needs a role the pitch asked for but lacks it (not blocking)
 
 `ok` is true only when nothing is blocking.

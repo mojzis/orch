@@ -62,6 +62,16 @@ Every step's prompt is a skill (`orch-dev`, `orch-review`, ...). Scenarios, temp
 models and effort can be overridden per user, per repo or per task; see
 [Tune](reference/tune.md).
 
+## Planned roles
+
+Review and QA check every phase. For questions they don't answer, the plan can add
+**roles**: an `artist` that judges the look, a `playtester` that plays the game. Ask
+for one in the pitch frontmatter (`roles: [artist]`); the outline puts it on the
+phases it fits and may define a new role a project needs. A role runs beside review
+and QA in its own worktree and its findings go to triage. Add or override roles as
+`.orch/roles/<name>.md` (frontmatter `name`, `question`, `when`, optional `model`,
+`effort`; the body is the role's instructions).
+
 ## Where things live
 
 Run files stay out of the project repo, so the run branch carries code only. They

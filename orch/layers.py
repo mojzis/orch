@@ -55,6 +55,11 @@ DEFAULT_ROLES: dict[str, dict[str, Any]] = {
         "tools": READ_BASH_TOOLS,
         "model": STRONG,
     },
+    "specialist": {
+        "template": "orch-specialist",
+        "tools": READ_BASH_TOOLS,
+        "model": STRONG,
+    },
 }
 KEYS = (
     "template",

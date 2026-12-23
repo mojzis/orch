@@ -81,3 +81,8 @@ All six phases were built in session 1. Remaining work:
 - 2026-11-15: `open_pr` (default false): a done, pushed run opens its PR with `gh`
   (title from the pitch, body from the report, `Fixes #N` from `issue:` or a `Source:`
   issue link); an existing open PR is reused; a gh failure is a warning.
+- 2026-12-23: planned roles (spec "Planned roles"): `roles/<name>.md` in every layer,
+  library `artist` + `playtester`, pitch `roles: [...]`, outline `roles` per row and
+  `new_roles`, checked in code (`orch/roles.py`); a role runs as the `specialist` step
+  beside review ‖ QA (after combined in `small`) and is triaged and verified like them.
+  First use: brick-racer v2 with the artist.

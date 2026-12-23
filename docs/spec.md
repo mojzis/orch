@@ -187,6 +187,31 @@ The outline picks a scenario and an approach for each phase, with a one-line rea
 
 A scenario set by a repo or task is a default: the planner may pick another for a phase, with its reason in the outline and the run report (decided 2026-10-29).
 
+### Planned roles
+
+Review and QA check every phase. Some projects need another pair of eyes that neither
+gives: an artist for a game's look, a playtester for whether it is fun. A **planned
+role** is such a checker, added per phase by the plan (added 2026-12-23, user asked).
+
+- **Definition.** A markdown file `roles/<name>.md` with frontmatter `name`,
+  `question` (the one question it answers), `when` (for the planner), optional
+  `model`, `effort`, `max_budget_usd`, and a body of instructions written to the role.
+  orch ships a library (`artist`, `playtester`); the user and the repo add or override
+  roles by name in `~/.config/orch/roles/` and `.orch/roles/`.
+- **Asking.** The pitch asks for roles in its frontmatter, `roles: [artist]`. The
+  outline puts roles on the phases they fit (`roles` per row, at most 2) and may
+  define up to 3 new roles (`new_roles`). Code checks the outline: every asked-for
+  role is used, every role is known, a role the pitch did not ask for needs the
+  row's `reason`. The outline review judges whether a role fits its phase.
+- **Running.** Every role the run uses is copied into the run dir (`roles/`) at plan
+  time. A role runs as the `specialist` step (template `orch-specialist`), read-only,
+  in its own worktree, in parallel with review and QA (in `small`, after the combined
+  check). Its report has review's shape, with ids `<name>-1`, …, and goes to triage
+  and verify like the others. The role file's model and effort win over every layer
+  but the task's (`--set specialist.model=…`).
+- **Who is in charge.** The outline planner decides which roles a project needs, and
+  the lead (triage) weighs their findings; code does the switching between sessions.
+
 ### Model and effort
 
 Every step runs with a model and an effort level (`--model`, `--effort`). orch's defaults are in the sessions table above, and every layer can change them per step, like templates: your user config for your usual choices, the repo's scenarios, the pitch for the whole run, an outline row for one phase. For a single run, `orch run --set dev.model=<model> --set review.effort=high` changes them without editing a file.
