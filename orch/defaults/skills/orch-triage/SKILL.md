@@ -20,4 +20,9 @@ They hold the review and QA (or verify) reports for this round.
    - `do_not_fix`: findings you reject, each with a reason (false positive, out of
      scope, contradicts a decision)
    - `defer`: real but not now; orch moves these to the backlog
-3. Every finding id from the reports appears in exactly one list.
+3. `waive_deleted_tests`: test deletions this phase needs that orch's gate would
+   otherwise reject, each exactly `path/to/test_x.py` (the whole file goes) or
+   `path/to/test_x.py::test_name` (one test cut from a file that stays). Only when
+   the brief requires removing what the test covers, never to get past a failing
+   test. Usually empty; what the brief lists under "Deleted tests" is waived already.
+4. Every finding id from the reports appears in exactly one list.

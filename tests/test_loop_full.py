@@ -28,12 +28,13 @@ def _run(repo: Path) -> S.RunState:
     return loop.execute(loop.start_or_resume(Repo(repo), scenario="full"))
 
 
-def triage(decision: str, **lists: list[dict[str, Any]]) -> dict[str, Any]:
+def triage(decision: str, **lists: list[Any]) -> dict[str, Any]:
     base: dict[str, Any] = {
         "must_fix": [],
         "also_fix": [],
         "do_not_fix": [],
         "defer": [],
+        "waive_deleted_tests": [],
     }
     return {"structured": {"decision": decision, **base, **lists}}
 
@@ -223,6 +224,49 @@ def test_triage_leaving_a_finding_out_is_asked_again(
         "**R2**: later (out of scope)"
         in (repo_home(project) / "backlog.md").read_text()
     )
+
+
+def _commit_test_x(project: Path) -> None:
+    (project / "tests").mkdir()
+    (project / "tests" / "test_x.py").write_text("def test_x():\n    pass\n")
+    git(project, "add", "-A")
+    git(project, "commit", "-qm", "test x")
+
+
+def test_brief_waives_a_deleted_test(project: Path, fc: FakeClaude) -> None:
+    _commit_test_x(project)
+    brief = project / ".orch" / "phases" / "01-p1" / "brief.md"
+    brief.write_text(brief.read_text() + "\n## Deleted tests\n\n- `tests/test_x.py`\n")
+    git(project, "commit", "-qam", "brief deletes test x")
+    fc.on("orch-dev", dev("work.txt", {"rm": "tests/test_x.py"}))
+    st = _run(project)
+    assert (st.status, fc.calls("orch-fix")) == (S.DONE, [])
+
+
+def test_triage_waives_a_deleted_test(project: Path, fc: FakeClaude) -> None:
+    """Issue 23: the fix deletes the test and also breaks the gate; the repair
+    brief lists only the real failure and says to leave the test deleted."""
+    _commit_test_x(project)
+    fc.on("orch-review", {"structured": checker("fix", finding("R1"))})
+    fc.on(
+        "orch-triage",
+        triage("fix", must_fix=[must("R1")], waive_deleted_tests=["tests/test_x.py"]),
+    )
+    fc.on(
+        "orch-fix",
+        dev("fix.txt", {"rm": "tests/test_x.py"}, {"write": "BROKEN", "content": ""}),
+        dev("repair.txt", {"rm": "BROKEN"}),
+    )
+    st = _run(project)
+    assert (st.status, st.phases[0].waived_tests) == (S.DONE, ["tests/test_x.py"])
+    pdir = run_dir(project) / "phases" / "01-p1"
+    for name in ("fix-brief-1.md", "gate-fix-fix1-1.md"):
+        _, keep = (pdir / name).read_text().split("## Do NOT restore")
+        assert "- `tests/test_x.py`" in keep, name
+    assert "deleted test" not in (pdir / "gate-fix-fix1-1.md").read_text()
+    assert S.load(run_dir(project) / "state.json").phases[0].waived_tests == [
+        "tests/test_x.py"
+    ]
 
 
 def test_lead_is_one_session_resumed_across_steps(

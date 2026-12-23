@@ -24,7 +24,7 @@ from orch import home as H
 from orch import layers as L
 from orch import state as S
 from orch.errors import ConfigError, OrchError
-from orch.gate import GateResult, GateSpec, run_gate
+from orch.gate import GateResult, GateSpec, run_gate, waived_in_brief
 from orch.lead import check_add_checks, check_triage
 from orch.migrate import require_migrated
 from orch.repo import Repo
@@ -534,6 +534,12 @@ def check_and_fix(
                 check=lambda t, reps=reports: check_triage(reps, t),
             )
             _defer(run, ph, reports, tri, rnd)
+            ph.waived_tests = list(
+                dict.fromkeys(
+                    [*ph.waived_tests, *(tri.get("waive_deleted_tests") or [])]
+                )
+            )
+            run.save()
             if tri["decision"] == "ship":
                 break
         if rnd >= int(run.config["max_fix_rounds"]):
@@ -544,10 +550,11 @@ def check_and_fix(
         rnd += 1
         fix_brief = pdir / f"fix-brief-{rnd}.md"
         if f"fix#{rnd}" not in ph.done_steps:
+            waived = _waived_tests(run, ph)
             text = (
-                render.triage_fix_brief(tri, run.rel(brief))
+                render.triage_fix_brief(tri, run.rel(brief), waived)
                 if tri
-                else render.plain_fix_brief(reports, run.rel(brief))
+                else render.plain_fix_brief(reports, run.rel(brief), waived)
             )
             store.write_text(fix_brief, text)
         worker(run, ph, f"fix#{rnd}", "fix", _fix_inputs(run, ph, fix_brief))
@@ -567,6 +574,14 @@ def check_and_fix(
         }
 
 
+def _waived_tests(run: Run, ph: S.Phase) -> list[str]:
+    """Test deletions the gate accepts: the brief's "Deleted tests" section, then
+    triage's waivers. Sessions can write neither."""
+    brief = run.repo.phase_dir(ph.dirname) / "brief.md"
+    text = brief.read_text(encoding="utf-8")
+    return list(dict.fromkeys([*waived_in_brief(text), *ph.waived_tests]))
+
+
 def gate_loop(run: Run, ph: S.Phase, after: str) -> None:
     """Gate after a code-changing step. On failure a repair session gets the
     gate's output; past max_fix_rounds repairs the phase is blocked."""
@@ -578,7 +593,12 @@ def gate_loop(run: Run, ph: S.Phase, after: str) -> None:
             res = store.read_json(_report_path(run, ph, key))
         else:
             _stop_if_interrupted(f"gate[{after}]")
-            g = run_gate(run.root, GateSpec.from_config(run.config), ph.base or "HEAD")
+            g = run_gate(
+                run.root,
+                GateSpec.from_config(run.config),
+                ph.base or "HEAD",
+                _waived_tests(run, ph),
+            )
             _stop_if_interrupted(f"gate[{after}]")  # a gate cut short proves nothing
             res = g.to_dict()
             _save_report(run, ph, key, role="gate", session="-", cost=0.0, report=res)
@@ -1370,7 +1390,8 @@ def _dev_inputs(run: Run, ph: S.Phase) -> str:
         _base_items(run, ph),
         {
             "Gate": f"After you finish, orch runs `{gate}` plus diff checks "
-            "(no new skip/xfail, no deleted tests, no QA.md edits, clean tree).",
+            "(no new skip/xfail, no deleted tests except those under the brief's "
+            "`Deleted tests`, no QA.md edits, clean tree).",
             "Phase base commit": f"`{ph.base}`",
         },
     )

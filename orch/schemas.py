@@ -117,6 +117,7 @@ TRIAGE = _obj(
             "type": "array",
             "items": _obj({"ids": STRS, "title": STR, "reason": STR}),
         },
+        "waive_deleted_tests": STRS,  # "path" or "path::test_name"
     }
 )
 

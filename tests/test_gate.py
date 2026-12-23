@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from orch.gate import GateSpec, run_gate
+from orch.gate import GateSpec, run_gate, waived_in_brief
 
 from .conftest import git
 
@@ -97,3 +97,68 @@ def test_caches_are_not_uncommitted_changes(repo: tuple[Path, str]) -> None:
     (r / "notes.txt").write_text("x")
     spec = GateSpec("", GLOBS, (), dirty_ignore=("*__pycache__/*",))
     assert run_gate(r, spec, base).violations == ["uncommitted changes: notes.txt"]
+
+
+@pytest.mark.parametrize(
+    ("waived", "left"),
+    [
+        (["tests/test_a.py"], []),
+        (
+            ["tests/test_a.py::test_one"],
+            ["deleted test file tests/test_a.py", "deleted test test_two"],
+        ),
+        (
+            ["tests/test_*.py"],  # exact paths only, no globs
+            [
+                "deleted test file tests/test_a.py",
+                "deleted test test_one",
+                "deleted test test_two",
+            ],
+        ),
+    ],
+)
+def test_waiver_covers_a_deleted_file(
+    repo: tuple[Path, str], waived: list[str], left: list[str]
+) -> None:
+    r, base = repo
+    (r / "tests" / "test_a.py").unlink()
+    _commit(r)
+    res = run_gate(r, GateSpec("", GLOBS, ()), base, waived)
+    assert (res.violations, res.waived) == (left, waived)
+
+
+@pytest.mark.parametrize(
+    ("waived", "left"),
+    [
+        (["tests/test_a.py::test_two"], []),
+        (["tests/test_a.py"], ["deleted test test_two"]),  # the file is still there
+    ],
+)
+def test_waiver_covers_one_test_of_a_kept_file(
+    repo: tuple[Path, str], waived: list[str], left: list[str]
+) -> None:
+    r, base = repo
+    (r / "tests" / "test_a.py").write_text("def test_one():\n    pass\n")
+    _commit(r)
+    assert run_gate(r, GateSpec("", GLOBS, ()), base, waived).violations == left
+
+
+def test_waived_in_brief_reads_only_its_section() -> None:
+    brief = """# Phase 1
+
+## Tests to write
+
+- `tests/test_new.py`
+
+## Deleted tests
+
+The old module goes, so do its tests:
+
+- `tests/test_x.py`: covers the removed module
+* tests/test_y.py::test_old
+
+## Baseline
+
+- `tests/test_z.py` passes
+"""
+    assert waived_in_brief(brief) == ["tests/test_x.py", "tests/test_y.py::test_old"]
