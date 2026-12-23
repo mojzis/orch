@@ -142,7 +142,7 @@ Code runs the loop and writes all state. Worker sessions build and check. A **le
 | --- | --- | --- | --- |
 | Lead | one per phase, resumed at each step | read + Bash, no code edits | strongest |
 | Outline, outline review, plan review | fresh | read + Bash, no edits | strongest |
-| Dev, fix | fresh | all | mid-tier |
+| Dev, fix | fresh | all | strongest, low effort |
 | Review | fresh | read + Bash for repros, no edits | strongest |
 | QA, verify | fresh | read + Bash, no edits | mid-tier |
 
@@ -294,6 +294,7 @@ The loop, the brief sections, the report fields and most defaults come from happ
 | Python 3.11+, small dependencies allowed | `uv tool install` makes them free |
 | Phase steps come from scenarios, and step prompts are orch- skills, overridable per user, repo and task; orch resolves the layers itself (2026-10-29) | Changing the process means editing a file. Claude Code ranks personal skills above project ones, the reverse of what a repo override needs |
 | The planner picks a scenario and approach per phase; code enforces the rules every scenario keeps. Repo and task settings are defaults, not pins; model and effort are set per step at any layer (2026-10-29) | The planner knows the phase; the fixed rules keep any scenario honest |
+| Dev and fix run on the strongest model (Opus) at low effort, not the mid-tier one (2026-12-23) | Your call after the first real runs; any layer can still set them back |
 
 **Open questions:**
 
