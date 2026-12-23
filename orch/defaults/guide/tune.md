@@ -3,8 +3,8 @@
 ## Layers (lowest first; each overrides the one before)
 
 1. defaults shipped with orch
-2. user: `~/.config/orch/` (or `$ORCH_CONFIG_HOME`): `config.toml`, `scenarios/`, `skills/`
-3. repo: `.orch/`: `config.toml`, `scenarios/`, `skills/`
+2. user: `~/.config/orch/` (or `$ORCH_CONFIG_HOME`): `config.toml`, `scenarios/`, `skills/`, `roles/`
+3. repo: `.orch/`: `config.toml`, `scenarios/`, `skills/`, `roles/`
 4. task: pitch frontmatter, one outline row, the command line (`--scenario`, `--set`)
 
 Within a layer a scenario file beats `config.toml`.
@@ -14,7 +14,7 @@ Within a layer a scenario file beats `config.toml`.
 ```toml
 [role.dev]          # any role: outline, outline_review, brief, plan_review, dev,
 model = "sonnet"    # add_checks, review, qa, combined, triage, fix, verify, probe,
-effort = "high"     # learnings
+effort = "high"     # learnings, specialist (every planned role)
 tools = "all"       # or "Read,Grep,Glob,Bash"
 max_budget_usd = 50
 extra = "one or two lines passed to the template"
@@ -32,6 +32,27 @@ extra = "also open the CSV export"
 
 Rules orch enforces: a dev step, the gate right after dev, review_qa or
 review_combined, record last, steps in canonical order.
+
+## Planned roles (`roles/<name>.md`)
+
+Extra checkers beside review and QA. Shipped: `artist`, `playtester`. A file of the
+same name in a higher layer replaces one below.
+
+```markdown
+---
+name: artist                 # = file name, kebab-case
+question: Does it look good, and what would make it look better?
+when: phases that change what people see   # read by the planner
+model: opus                  # optional: model, effort, max_budget_usd
+effort: medium
+---
+Instructions written to the role.
+```
+
+Ask for roles in the pitch frontmatter: `roles: [artist, playtester]`. The outline
+puts each on the phases it fits (at most 2 per phase) and may define up to 3 new ones.
+Findings are numbered `<name>-1`, ... and go to triage. `--set specialist.model=...`
+beats the role file.
 
 ## Environment
 

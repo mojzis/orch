@@ -14,6 +14,7 @@ from typing import Any
 
 from orch import claude, gitops, live, render, store
 from orch import layers as L
+from orch import roles as R
 from orch import state as S
 from orch.errors import ConfigError
 from orch.loop import (
@@ -136,6 +137,8 @@ def plan(
         done = {r for p in kept for r in p.covers}
         req_ids = [r for r in req_ids if r not in done]
     scenarios = L.list_scenarios(layers)
+    lib = R.library(layers.dirs())
+    asked = R.requested(pitch, lib)
     INTERRUPTED.clear()
     try:
         with sigint_forwarding():
@@ -146,6 +149,7 @@ def plan(
                 default_sc=default_sc,
                 first_n=first_n,
                 kept=kept,
+                roles=(lib, asked),
             )
     except StopRun as stop:
         st.status, st.stop_reason, st.reset_at = stop.status, stop.reason, stop.reset_at
@@ -153,6 +157,11 @@ def plan(
         run.save()
         return st
     old = _drop_replaced(repo, st, first_n)
+    used = {r for row in outline["phases"] for r in row.get("roles") or []}
+    made = [r for r in R.new_roles(outline) if r.name in used]
+    R.snapshot(
+        repo.run_dir / "roles", [lib[n] for n in sorted(used) if n in lib] + made
+    )
     st.phases = kept + [
         _phase(first_n + i, row, default_sc) for i, row in enumerate(outline["phases"])
     ]
@@ -233,6 +242,7 @@ def _phase(n: int, row: dict[str, Any], default_sc: str) -> S.Phase:
         approach=row.get("approach", ""),
         reason=row.get("reason", ""),
         task_set=L.parse_sets(row.get("set") or []),
+        roles=list(row.get("roles") or []),
     )
 
 
@@ -244,9 +254,14 @@ def _outline(  # noqa: PLR0913 -- what the outline is checked against
     default_sc: str,
     first_n: int,
     kept: list[S.Phase],
+    roles: tuple[dict[str, R.Role], list[str]],
 ) -> dict[str, Any]:
+    lib, asked = roles
+
     def checks(o: dict[str, Any]) -> list[str]:
-        return check_outline(o, req_ids, scenarios, default_sc, first_n=first_n)
+        return check_outline(
+            o, req_ids, scenarios, default_sc, first_n=first_n
+        ) + R.check_outline_roles(o, lib, asked, first_n)
 
     context = _context(
         run,
@@ -255,7 +270,7 @@ def _outline(  # noqa: PLR0913 -- what the outline is checked against
         default_sc=default_sc,
         first_n=first_n,
         kept=kept,
-    )
+    ) + _roles_context(lib, asked)
     outline = _session(run, "outline", "outline", context)
     if problems := checks(outline):
         outline = _session(
@@ -343,6 +358,22 @@ def _context(  # noqa: PLR0913 -- everything the outline session needs to know
     return render.inputs_md("Inputs for the outline", items, sections)
 
 
+def _roles_context(lib: dict[str, R.Role], asked: list[str]) -> str:
+    return (
+        "\n## Planned roles\n\n"
+        "Review and QA always run. A phase may also be checked by up to "
+        f"{R.MAX_ROLES_PER_PHASE} planned roles (`roles` on its row); each runs "
+        "beside review and QA and its findings go to triage. Use every role the "
+        "pitch asks for on the phases it fits. Add another role only where it "
+        "answers a question review and QA do not, and say why in `reason`. "
+        f"You may define up to {R.MAX_NEW_ROLES} new roles in `new_roles` "
+        "(kebab-case name, the question it answers, when to use it, and "
+        "instructions written to that role); every role costs a session per "
+        "phase, so most phases need none.\n\n"
+        "Roles in the library:\n\n" + R.describe_library(lib, asked) + "\n"
+    )
+
+
 def _session(run: Run, key: str, role: str, inputs: str) -> dict[str, Any]:
     pdir = run.repo.run_dir / "plan"
     inputs_path = pdir / "inputs" / f"{key.replace('#', '-')}.md"
@@ -406,8 +437,12 @@ def render_outline_draft(outline: dict[str, Any]) -> str:
             f"- approach: {p.get('approach')}",
             f"- reason: {p.get('reason') or '-'}",
             f"- set: {', '.join(p.get('set') or []) or '-'}",
+            f"- roles: {', '.join(p.get('roles') or []) or '-'}",
             "",
         ]
+    for r in R.new_roles(outline):
+        lines += [f"## New role `{r.name}`", "", f"- question: {r.question}"]
+        lines += [f"- when: {r.when or '-'}", "", r.body, ""]
     return "\n".join(lines)
 
 
@@ -418,14 +453,15 @@ def render_plan(st: S.RunState, req_ids: list[str]) -> str:
         f"Run `{st.run_id}` on branch `{st.branch}`. Written by `orch plan`; "
         "each phase's brief is written just before it runs.",
         "",
-        "| # | phase | covers | depends on | size | scenario | approach | reason |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- |",
+        "| # | phase | covers | depends on | size | scenario | roles | approach | "
+        "reason |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for p in st.phases:
         lines.append(
             f"| {p.n} | {p.title} | {', '.join(p.covers)} | "
             f"{', '.join(map(str, p.depends_on)) or '-'} | {p.size} | {p.scenario} | "
-            f"{p.approach} | {p.reason or '-'} |"
+            f"{', '.join(p.roles) or '-'} | {p.approach} | {p.reason or '-'} |"
         )
     lines += ["", "## Deliverables", ""]
     lines += [f"{p.n}. **{p.title}**: {p.deliverable}" for p in st.phases]

@@ -64,6 +64,7 @@ class Phase:
     approach: str = ""
     reason: str = ""
     task_set: dict[str, dict[str, Any]] = field(default_factory=dict)
+    roles: list[str] = field(default_factory=list)  # planned roles, orch/roles.py
 
     @property
     def dirname(self) -> str:

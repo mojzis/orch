@@ -9,6 +9,7 @@
 | what will each step run, and why | `orch config` |
 | scenarios and templates available | `orch config --scenarios` |
 | change one step's prompt for this repo | `orch eject <template>` |
+| an extra checker, such as an artist | `roles: [artist]` in the pitch frontmatter (`orch guide tune`) |
 | report for the run so far | `orch report` |
 | run files left in `.orch/` by an older orch | `orch migrate` |
 

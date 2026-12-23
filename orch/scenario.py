@@ -38,6 +38,7 @@ ROLES = (
     "verify",
     "probe",
     "learnings",
+    "specialist",  # a planned role (orch/roles.py), beside review and QA
 )
 
 
