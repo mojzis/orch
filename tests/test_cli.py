@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
+from orch import __version__
 from orch.cli import app
 
 from .conftest import git
@@ -99,3 +100,9 @@ def test_run_exit_codes(
     assert res.exit_code == 0, res.output
     res = runner.invoke(app, ["status"])
     assert "done" in res.output
+
+
+def test_version_flag_prints_source_version() -> None:
+    res = runner.invoke(app, ["--version"])
+    assert res.exit_code == 0, res.output
+    assert res.output.strip() == f"orch {__version__}"

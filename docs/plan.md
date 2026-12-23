@@ -86,3 +86,7 @@ All six phases were built in session 1. Remaining work:
   `new_roles`, checked in code (`orch/roles.py`); a role runs as the `specialist` step
   beside review ‖ QA (after combined in `small`) and is triaged and verified like them.
   First use: brick-racer v2 with the artist.
+- 2026-12-23: auto versioning. `orch --version` prints `__version__` from
+  `orch/__init__.py` (hatch dynamic version, so `uv.lock` carries none); every push to
+  main bumps the patch, commits `Release X.Y.Z` and tags `vX.Y.Z`. Asked for to tell on
+  the home computer whether the newest orch is running after a `git pull`.

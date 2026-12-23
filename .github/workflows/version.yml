@@ -1,0 +1,50 @@
+name: Version
+
+# Every merge to main bumps the patch version in orch/__init__.py, commits it and tags
+# it vX.Y.Z. Pushes made with GITHUB_TOKEN start no workflows, so the bump commit does
+# not loop back here or re-run CI.
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: version
+  cancel-in-progress: false
+
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Bump patch version
+        id: bump
+        run: |
+          new=$(python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          p = Path("orch/__init__.py")
+          s = p.read_text()
+          m = re.search(r'__version__ = "(\d+)\.(\d+)\.(\d+)"', s)
+          new = f"{m[1]}.{m[2]}.{int(m[3]) + 1}"
+          p.write_text(s.replace(m[0], f'__version__ = "{new}"'))
+          print(new)
+          PY
+          )
+          echo "version=$new" >> "$GITHUB_OUTPUT"
+      - name: Commit and tag
+        env:
+          VERSION: ${{ steps.bump.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Release $VERSION"
+          git tag "v$VERSION"
+          git push origin HEAD:main "v$VERSION"
