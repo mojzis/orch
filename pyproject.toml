@@ -89,7 +89,7 @@ extend_check = [
     # gerenuk scopes itself from the git diff, so no file list.
     # -o addopts= drops the --cov from [tool.pytest.ini_options]; the hook never reads coverage.
     # when = "commit": the hook only; `madoqua check` runs the full suite instead.
-    { name = "gerenuk", cmd = "gerenuk run -- -q -o addopts=", pass_files = false, when = "commit", timeout_s = 120, max_output_lines = 120 },
+    { name = "gerenuk", cmd = "gerenuk run -- -q -o addopts= -m 'not integration'", pass_files = false, when = "commit", timeout_s = 120, max_output_lines = 120 },
     # `madoqua check` only (poe check):
     { name = "pytest", cmd = "pytest -q --tb=short", pass_files = false, when = "full", max_output_lines = 120 },
     { name = "pysentry", cmd = "uvx pysentry-rs .", pass_files = false, when = "full", blocking = false },

@@ -37,7 +37,7 @@ DEFAULT_ROLES: dict[str, dict[str, Any]] = {
         "tools": READ_BASH_TOOLS,
         "model": STRONG,
     },
-    "dev": {"template": "orch-dev", "tools": None, "model": MID},
+    "dev": {"template": "orch-dev", "tools": None, "model": STRONG, "effort": "low"},
     "add_checks": {
         "template": "orch-add-checks",
         "tools": READ_BASH_TOOLS,
@@ -47,7 +47,7 @@ DEFAULT_ROLES: dict[str, dict[str, Any]] = {
     "qa": {"template": "orch-qa", "tools": READ_BASH_TOOLS, "model": MID},
     "combined": {"template": "orch-combined", "tools": READ_BASH_TOOLS, "model": MID},
     "triage": {"template": "orch-triage", "tools": READ_BASH_TOOLS, "model": STRONG},
-    "fix": {"template": "orch-fix", "tools": None, "model": MID},
+    "fix": {"template": "orch-fix", "tools": None, "model": STRONG, "effort": "low"},
     "verify": {"template": "orch-verify", "tools": READ_BASH_TOOLS, "model": MID},
     "probe": {"template": "orch-probe", "tools": READ_BASH_TOOLS, "model": MID},
     "learnings": {
