@@ -602,6 +602,7 @@ def gate_loop(run: Run, ph: S.Phase, after: str) -> None:
                 GateSpec.from_config(run.config),
                 ph.base or "HEAD",
                 _waived_tests(run, ph),
+                log=_gate_log(run, ph, key),
             )
             _stop_if_interrupted(f"gate[{after}]")  # a gate cut short proves nothing
             res = g.to_dict()
@@ -1406,6 +1407,43 @@ def _base_inputs(run: Run, ph: S.Phase, role: str) -> str:
     )
 
 
+def _last_gate(ph: S.Phase) -> str | None:
+    gates = [k for k in ph.done_steps if k.startswith("gate[")]
+    return gates[-1] if gates else None
+
+
+def _gate_log(run: Run, ph: S.Phase, key: str) -> Path:
+    """The gate's full output, beside its report. `.txt`, not `.log`: repos often
+    ignore `*.log`, and an in-repo run must commit it for worktree checkers."""
+    return _report_path(run, ph, key).with_suffix(".out.txt")
+
+
+def _gate_section(run: Run, ph: S.Phase) -> dict[str, str]:
+    """Where the last gate's full output is, so checkers read it instead of
+    running the whole suite again (one suite run per commit, done by orch).
+    Nothing when there is no log to read: then checkers run what they need."""
+    key = _last_gate(ph)
+    if key is None:
+        return {}
+    res = store.read_json(_report_path(run, ph, key))
+    log = _gate_log(run, ph, key)
+    if not res.get("cmd") or not log.is_file():
+        return {}
+    done = "passed" if res.get("returncode") == 0 else f"exited {res.get('returncode')}"
+    head = str(res.get("head") or "")[:10] or "the phase's last code commit"
+    return {
+        "Gate already ran": (
+            f"orch's gate ran `{res['cmd']}` on the last code commit (`{head}`; "
+            f"later commits only touch orch's files) and it {done} in "
+            f"{res.get('seconds', 0)}s. Full output: `{run.rel(log)}`. Read that "
+            "instead of running the command again. Do not re-run the full test "
+            "suite or the gate command: run targeted tests (one file, one test), "
+            "the checks you were given, and one-off scripts. Run the full suite "
+            "only for a result the log does not show, and say why in your report."
+        )
+    }
+
+
 def _dev_inputs(run: Run, ph: S.Phase) -> str:
     gate = str(run.config["gate_cmd"]) or "(none configured)"
     return render.inputs_md(
@@ -1471,6 +1509,7 @@ def _check_inputs(run: Run, ph: S.Phase, key: str, checks: list[dict[str, Any]])
             f"`git diff {ph.base}..HEAD`",
             "Finding ids": f"`{role.name}-1`, `{role.name}-2`, ...; preexisting "
             f"`{role.name}-p1`, ...",
+            **_gate_section(run, ph),
         },
     )
 
@@ -1490,6 +1529,7 @@ def _checker_inputs(
             "Phase base commit": f"`{ph.base}`; this phase's diff: "
             f"`git diff {ph.base}..HEAD`",
             "Extra checks routed to you": routed,
+            **_gate_section(run, ph),
         },
     )
 
@@ -1530,7 +1570,7 @@ def _verify_inputs(run: Run, ph: S.Phase, fix_brief: Path, rnd: int) -> str:
             *_base_items(run, ph),
             *_report_items(run, ph, keys),
         ],
-        {"Phase base commit": f"`{ph.base}`"},
+        {"Phase base commit": f"`{ph.base}`", **_gate_section(run, ph)},
     )
 
 

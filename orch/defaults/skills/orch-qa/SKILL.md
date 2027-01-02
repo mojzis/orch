@@ -8,6 +8,8 @@ detached worktree of the run branch. Read your inputs first: $ARGUMENTS
 
 1. Run every check in the brief's **Functional QA** section exactly as written, plus
    the extra runtime checks routed to you, plus the `QA.md` tiers the brief names.
+   If your inputs have a "Gate already ran" section, a tier the gate ran is
+   evidence from the gate's log: cite the log, do not run it again.
 2. A check passes only on evidence: the command, and the output that shows the
    expected result. "Tests pass" is not evidence for a behaviour unless a test
    asserts exactly that behaviour. A skipped check is a failed check.

@@ -13,9 +13,12 @@ process learnings, the handoff from the previous phase.
 
 1. Read the brief end to end, then the code it names. Check the baseline (test count,
    checks) yourself before changing anything.
-2. Implement in **small commits**, each with tests. Before every commit run the
-   project's full typecheck and test command (see the repo's CLAUDE.md); the
-   staged-only commit hook misses cross-file breakage. Never use `--no-verify`.
+2. Implement in **small commits**, each with tests. Before each commit run the
+   typecheck and the tests your change can reach; before your **last** commit run the
+   project's full typecheck and test command once (see the repo's CLAUDE.md), since
+   the staged-only commit hook misses cross-file breakage. orch's gate runs the full
+   command again after you finish, and later steps read its log instead of re-running
+   it. Never use `--no-verify`.
 3. Write the tests the brief asks for. Do not weaken, skip, xfail or delete an existing
    test, and do not edit `QA.md` or any confirmed oracle: orch's gate rejects those.
    The one exception: delete the tests the brief lists under "Deleted tests".

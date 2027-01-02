@@ -60,6 +60,8 @@ def gate_fix_brief(gate: GateResult, phase_brief: str) -> str:
             "```",
             "",
         ]
+        if gate.log:
+            lines += [f"Full output: `{gate.log}`, next to this phase's reports", ""]
     lines += [f"- {v}" for v in gate.violations]
     lines += [
         "",

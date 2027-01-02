@@ -162,3 +162,39 @@ The old module goes, so do its tests:
 - `tests/test_z.py` passes
 """
     assert waived_in_brief(brief) == ["tests/test_x.py", "tests/test_y.py::test_old"]
+
+
+def test_gate_writes_its_full_output_to_the_log(repo: tuple[Path, str]) -> None:
+    r, base = repo
+    log = r.parent / "gate.log"
+    res = run_gate(r, GateSpec("seq 1 3000; exit 0", GLOBS, ()), base, log=log)
+    text = log.read_text()
+    assert (res.log, res.head, "\n1\n" in text, text.splitlines()[0]) == (
+        "gate.log",
+        git(r, "rev-parse", "HEAD"),
+        True,
+        "$ seq 1 3000; exit 0",
+    )
+
+
+def test_gate_without_a_command_writes_no_log(repo: tuple[Path, str]) -> None:
+    r, base = repo
+    log = r.parent / "gate.log"
+    res = run_gate(r, GateSpec("", GLOBS, ()), base, log=log)
+    assert (res.log, log.exists()) == ("", False)
+
+
+def test_a_long_gate_log_keeps_the_end_and_says_what_it_cut(
+    repo: tuple[Path, str],
+) -> None:
+    r, base = repo
+    log = r.parent / "gate.out.txt"
+    run_gate(r, GateSpec("seq 1 40000", GLOBS, ()), base, log=log)
+    text = log.read_text()
+    assert (
+        "characters cut" in text.splitlines()[2],
+        text.rstrip().endswith("40000"),
+    ) == (
+        True,
+        True,
+    )
