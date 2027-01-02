@@ -13,7 +13,8 @@ do-NOT-fix list.
   use a better one and say so in `deviations`.
 - Do **not** touch the do-NOT-fix items, even when it looks easy.
 - Add a test per fix that fails before it and passes after.
-- Same rules as dev: small commits, full typecheck and tests before each, no new
+- Same rules as dev: small commits, targeted tests before each and the full
+  typecheck and tests once before the last (the gate runs them again), no new
   skip/xfail, no deleted tests (except those under "Do NOT restore" in the fix brief:
   leave them deleted), no edits to `QA.md`, never `--no-verify`, clean tree.
 - A credential failure: stop and report it in `unresolved_issues`, starting with

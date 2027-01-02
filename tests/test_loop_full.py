@@ -300,3 +300,18 @@ def test_resume_mid_phase_skips_finished_steps(project: Path, fc: FakeClaude) ->
     st = loop.execute(loop.start_or_resume(Repo(project)))
     assert st.status == S.DONE
     assert (len(fc.calls("orch-dev")), len(fc.calls("orch-review"))) == (1, 1)
+
+
+def test_checkers_read_the_gate_log_instead_of_rerunning(
+    project: Path, fc: FakeClaude
+) -> None:
+    fc.on("orch-triage", triage("ship"))
+    _run(project)
+    pdir = run_dir(project) / "phases/01-p1"
+    qa_inputs = (pdir / "inputs/qa.md").read_text()
+    log = pdir / "reports/gate-dev-0.log"
+    assert (
+        "## Gate already ran" in qa_inputs,
+        "gate-dev-0.log" in qa_inputs,
+        log.read_text().startswith("$ test ! -f BROKEN"),
+    ) == (True, True, True)

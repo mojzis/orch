@@ -5,6 +5,7 @@ from __future__ import annotations
 import fnmatch
 import re
 import subprocess
+import time
 from collections.abc import Collection
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -20,6 +21,7 @@ TEST_FN_RE = re.compile(r"^\s*(?:async\s+)?def\s+(test_\w+)")
 WAIVED_HEADING_RE = re.compile(r"^#+\s*deleted tests\s*$", re.I)
 WAIVED_ITEM_RE = re.compile(r"^\s*[-*]\s+(?:`([^`]+)`|(\S+))")
 OUTPUT_TAIL = 4000
+LOG_TAIL = 200_000  # the log file keeps this much of the end of the output
 
 
 @dataclass
@@ -30,6 +32,9 @@ class GateResult:
     output: str
     violations: list[str] = field(default_factory=list)
     waived: list[str] = field(default_factory=list)  # deletions that were allowed
+    head: str = ""  # the commit the gate ran on
+    seconds: float = 0.0  # wall time of the gate command
+    log: str = ""  # full output of the gate command, written for later steps
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -132,14 +137,21 @@ class GateSpec:
 
 
 def run_gate(
-    cwd: Path, spec: GateSpec, base: str, waived: Collection[str] = ()
+    cwd: Path,
+    spec: GateSpec,
+    base: str,
+    waived: Collection[str] = (),
+    log: Path | None = None,
 ) -> GateResult:
+    """Run the gate command and the diff checks. With `log`, the command's full
+    output is written there, so later steps can read it instead of re-running it."""
     gate_cmd, timeout_s = spec.cmd, spec.timeout_s
     dirty = [  # before the command makes its own files
         p for p in gitops.dirty_files(cwd) if not _matches(p, list(spec.dirty_ignore))
     ]
     code: int | None = None
-    output = ""
+    output = full = ""
+    started = time.monotonic()
     if gate_cmd:
         try:
             proc = subprocess.run(  # noqa: S602 -- gate_cmd is the repo's own config
@@ -153,9 +165,15 @@ def run_gate(
                 start_new_session=True,  # Ctrl+C pauses orch, not the gate
             )
             code = proc.returncode
-            output = (proc.stdout + proc.stderr)[-OUTPUT_TAIL:]
+            full = proc.stdout + proc.stderr
+            output = full[-OUTPUT_TAIL:]
         except subprocess.TimeoutExpired:
             code, output = -1, f"timed out after {timeout_s}s"
+            full = output
+    seconds = round(time.monotonic() - started, 1)
+    if log is not None and gate_cmd:
+        log.parent.mkdir(parents=True, exist_ok=True)
+        log.write_text(f"$ {gate_cmd}\n# exit {code}, {seconds}s\n\n{full[-LOG_TAIL:]}")
     violations = diff_violations(
         cwd, base, list(spec.test_globs), list(spec.protected), dirty, waived=waived
     )
@@ -166,4 +184,7 @@ def run_gate(
         output=output,
         violations=violations,
         waived=list(waived),
+        head=gitops.head(cwd),
+        seconds=seconds,
+        log=str(log) if log is not None and gate_cmd else "",
     )
