@@ -15,6 +15,7 @@ DEV_OK: dict[str, Any] = {
     "real_run": "none",
     "deviations": [],
     "unresolved_issues": [],
+    "review_focus": [],
 }
 LEARN: dict[str, Any] = {
     "phase_learnings": "went fine",

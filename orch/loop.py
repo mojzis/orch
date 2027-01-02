@@ -509,6 +509,14 @@ def check_and_fix(
     brief = pdir / "brief.md"
     if sc.has("review_qa"):
         reports = parallel_checks(run, ph, ["review", "qa", *role_keys(ph)], checks)
+    elif sc.has("review_lean"):
+        reports = {
+            "lean_review": worker(
+                run, ph, "lean_review", "lean_review", _lean_review_inputs(run, ph)
+            )
+        }
+        if role_keys(ph):
+            reports |= parallel_checks(run, ph, role_keys(ph), checks)
     else:
         reports = {
             "combined": worker(
@@ -561,7 +569,13 @@ def check_and_fix(
                 else render.plain_fix_brief(reports, run.rel(brief), waived)
             )
             store.write_text(fix_brief, text)
-        worker(run, ph, f"fix#{rnd}", "fix", _fix_inputs(run, ph, fix_brief))
+        # lean: the builder fixes its own findings, in its own context, unless a
+        # gate repair changed the code since dev's last turn
+        repaired = any(k.startswith("repair[dev]") for k in ph.done_steps)
+        keep = _dev_session(ph) if sc.has("review_lean") and not repaired else None
+        worker(
+            run, ph, f"fix#{rnd}", "fix", _fix_inputs(run, ph, fix_brief), resume=keep
+        )
         ph.fix_round = max(ph.fix_round, rnd)
         run.save()
         gate_loop(run, ph, f"fix#{rnd}")
@@ -962,10 +976,14 @@ def worker(  # noqa: PLR0913 -- the step's identity plus where it runs
     *,
     cwd: Path | None = None,
     settings: dict[str, Any] | None = None,
+    resume: str | None = None,
 ) -> dict[str, Any]:
-    """A fresh session. Retried once on a crash or bad output. `settings` (a
-    planned role's model, effort, budget) win over every layer but the task's."""
-    rep = _step(run, ph, key, role, inputs, cwd=cwd, settings=settings)
+    """A fresh session, or `resume` (a session id) carried on. Retried once on a
+    crash or bad output. `settings` (a planned role's model, effort, budget) win
+    over every layer but the task's."""
+    rep = _step(
+        run, ph, key, role, inputs, cwd=cwd, settings=settings, resume_sid=resume
+    )
     if found := credential_failures(rep):
         _pause_for_credentials(run, ph, key, found, resumable=cwd is None)
     return rep
@@ -1026,6 +1044,7 @@ def _step(  # noqa: PLR0913 -- one place that runs every session
     cwd: Path | None,
     check: Callable[[dict[str, Any]], str] | None = None,
     settings: dict[str, Any] | None = None,
+    resume_sid: str | None = None,
 ) -> dict[str, Any]:
     if key in ph.done_steps:
         return store.read_json(_report_path(run, ph, key))
@@ -1039,9 +1058,10 @@ def _step(  # noqa: PLR0913 -- one place that runs every session
     schema = SCHEMAS[role]
     attempts = 0
     retry_sid: str | None = None
+    borrowed = resume_sid  # another step's session to carry on in, if it still can
     while True:
         attempts += 1
-        carry_on = retry_sid or run.st.pending.get(pkey)
+        carry_on = retry_sid or run.st.pending.get(pkey) or borrowed
         resume = bool(carry_on)
         sid = carry_on or claude.new_session_id()
         with _LOCK:
@@ -1066,7 +1086,7 @@ def _step(  # noqa: PLR0913 -- one place that runs every session
                 schema=schema,
                 session_id=sid,
                 resume=resume,
-                prev_cost=_prev_cost(ph, key, sid),
+                prev_cost=_prev_cost(ph, sid),
                 add_dirs=run.add_dirs(),
             )
             _record_session(run, ph, (key, role), r, cfg=cfg, cwd=cwd or run.root)
@@ -1088,7 +1108,13 @@ def _step(  # noqa: PLR0913 -- one place that runs every session
             retry_sid = r.session_id  # same role and schema: the cache holds
             continue
         _stop_unless_retryable(run, ph, pkey, r, cfg)
-        if r.error_kind == "bad_output" or role in ("dev", "fix"):
+        if borrowed and r.session_id == borrowed and r.error_kind != "bad_output":
+            # the borrowed session could not carry on (another machine, a cleared
+            # store): retry in a fresh one
+            borrowed = retry_sid = None
+            with _LOCK:
+                run.st.pending.pop(pkey, None)
+        elif r.error_kind == "bad_output" or role in ("dev", "fix"):
             # ask the same session for its report rather than redoing the work
             retry_sid = r.session_id
         if attempts >= 2:  # noqa: PLR2004 -- one retry, then stop
@@ -1181,10 +1207,11 @@ def _stop_unless_retryable(
         )
 
 
-def _prev_cost(ph: S.Phase, key: str, sid: str | None) -> float:
+def _prev_cost(ph: S.Phase, sid: str | None) -> float:
     """What the session had cost before this call: claude reports totals for the
-    whole conversation on a resumed session."""
-    return sum(s.cost for s in ph.sessions if s.key == key and s.session_id == sid)
+    whole conversation on a resumed session, under whichever steps it ran (the
+    lean fix carries on in dev's session)."""
+    return sum(s.cost for s in ph.sessions if s.session_id == sid)
 
 
 def session_record(key: str, role: str, r: claude.SessionResult) -> S.SessionRecord:
@@ -1442,6 +1469,30 @@ def _gate_section(run: Run, ph: S.Phase) -> dict[str, str]:
             "only for a result the log does not show, and say why in your report."
         )
     }
+
+
+def _dev_session(ph: S.Phase) -> str | None:
+    """dev's session, for the lean fix to carry on in (same schema: cache holds)."""
+    ids = [r.session_id for r in ph.sessions if r.key == "dev" and r.ok]
+    return ids[-1] if ids else None
+
+
+def _lean_review_inputs(run: Run, ph: S.Phase) -> str:
+    dev = store.read_json(_report_path(run, ph, "dev"))
+    focus = "\n".join(
+        f"{i}. {x}" for i, x in enumerate(dev.get("review_focus") or [], 1)
+    )
+    return render.inputs_md(
+        f"Inputs for the reviewer: phase {ph.n}, {ph.title or ph.slug}",
+        _base_items(run, ph) + _report_items(run, ph, _dev_keys(ph)),
+        {
+            "Phase base commit": f"`{ph.base}`; this phase's diff: "
+            f"`git diff {ph.base}..HEAD`",
+            "Where dev thinks it is fragile, most first": focus
+            or "(dev named nothing: pick the riskiest parts yourself)",
+            **_gate_section(run, ph),
+        },
+    )
 
 
 def _dev_inputs(run: Run, ph: S.Phase) -> str:

@@ -44,3 +44,6 @@ Your final answer is the structured report orch asked for:
 - `real_run`: what a real-data run showed, or "none"
 - `deviations`: every place you departed from the brief, including workarounds
 - `unresolved_issues`: anything you know is not right yet
+- `review_focus`: where your change is most likely wrong, most first (limits,
+  data loss, odd input, state, concurrency, UI paths): an independent reviewer
+  starts there. A few concrete lines, not a summary

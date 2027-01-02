@@ -20,5 +20,9 @@ do-NOT-fix list.
 - A credential failure: stop and report it in `unresolved_issues`, starting with
   `credential failure:`.
 
+If you are the dev session carried on (the lean scenario), you already know the code:
+fix every finding in the brief, then re-run your checks.
+
 Report with the same fields as dev: `summary`, `commits`, `tests`, `design`,
-`real_run`, `deviations`, `unresolved_issues`.
+`real_run`, `deviations`, `unresolved_issues`, `review_focus` (what the fixes could
+have broken).
