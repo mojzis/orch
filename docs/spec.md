@@ -142,7 +142,7 @@ Code runs the loop and writes all state. Worker sessions build and check. The **
 | --- | --- | --- | --- |
 | Lead | fresh at each step; the phase docs carry its state | read + Bash, no code edits | strongest |
 | Outline, outline review, plan review | fresh | read + Bash, no edits | strongest |
-| Dev, fix | fresh | all | mid-tier |
+| Dev, fix | fresh | all | strongest, low effort |
 | Review | fresh | read + Bash for repros, no edits | strongest |
 | QA, verify | fresh | read + Bash, no edits | mid-tier |
 
@@ -186,6 +186,31 @@ orch resolves the layers itself. Claude Code ranks a personal skill above a proj
 The outline picks a scenario and an approach for each phase, with a one-line reason: "small, extend the existing importer, no new module" or "spike first, the API's rate limits are unknown". The outline review checks the choice against the phase's size and risk; a phase that calls a paid API without real-data is a finding. If the code turns out different when the brief is written, the lead may switch the scenario; that counts as a replan and goes in the run report.
 
 A scenario set by a repo or task is a default: the planner may pick another for a phase, with its reason in the outline and the run report (decided 2026-10-29).
+
+### Planned roles
+
+Review and QA check every phase. Some projects need another pair of eyes that neither
+gives: an artist for a game's look, a playtester for whether it is fun. A **planned
+role** is such a checker, added per phase by the plan (added 2026-12-23, user asked).
+
+- **Definition.** A markdown file `roles/<name>.md` with frontmatter `name`,
+  `question` (the one question it answers), `when` (for the planner), optional
+  `model`, `effort`, `max_budget_usd`, and a body of instructions written to the role.
+  orch ships a library (`artist`, `playtester`); the user and the repo add or override
+  roles by name in `~/.config/orch/roles/` and `.orch/roles/`.
+- **Asking.** The pitch asks for roles in its frontmatter, `roles: [artist]`. The
+  outline puts roles on the phases they fit (`roles` per row, at most 2) and may
+  define up to 3 new roles (`new_roles`). Code checks the outline: every asked-for
+  role is used, every role is known, a role the pitch did not ask for needs the
+  row's `reason`. The outline review judges whether a role fits its phase.
+- **Running.** Every role the run uses is copied into the run dir (`roles/`) at plan
+  time. A role runs as the `specialist` step (template `orch-specialist`), read-only,
+  in its own worktree, in parallel with review and QA (in `small`, after the combined
+  check). Its report has review's shape, with ids `<name>-1`, …, and goes to triage
+  and verify like the others. The role file's model and effort win over every layer
+  but the task's (`--set specialist.model=…`).
+- **Who is in charge.** The outline planner decides which roles a project needs, and
+  the lead (triage) weighs their findings; code does the switching between sessions.
 
 ### Model and effort
 
@@ -294,6 +319,7 @@ The loop, the brief sections, the report fields and most defaults come from happ
 | Python 3.11+, small dependencies allowed | `uv tool install` makes them free |
 | Phase steps come from scenarios, and step prompts are orch- skills, overridable per user, repo and task; orch resolves the layers itself (2026-10-29) | Changing the process means editing a file. Claude Code ranks personal skills above project ones, the reverse of what a repo override needs |
 | The planner picks a scenario and approach per phase; code enforces the rules every scenario keeps. Repo and task settings are defaults, not pins; model and effort are set per step at any layer (2026-10-29) | The planner knows the phase; the fixed rules keep any scenario honest |
+| Dev and fix run on the strongest model (Opus) at low effort, not the mid-tier one (2026-12-23) | Your call after the first real runs; any layer can still set them back |
 
 **Open questions:**
 

@@ -1,6 +1,6 @@
 [project]
 name = "orch"
-version = "0.1.0"
+dynamic = ["version"]
 description = "orch"
 requires-python = ">=3.11"
 dependencies = [
@@ -16,6 +16,9 @@ orch = "orch.cli:main"
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
+
+[tool.hatch.version]
+path = "orch/__init__.py"
 
 [tool.hatch.build.targets.wheel]
 packages = ["orch"]
@@ -89,7 +92,7 @@ extend_check = [
     # gerenuk scopes itself from the git diff, so no file list.
     # -o addopts= drops the --cov from [tool.pytest.ini_options]; the hook never reads coverage.
     # when = "commit": the hook only; `madoqua check` runs the full suite instead.
-    { name = "gerenuk", cmd = "gerenuk run -- -q -o addopts=", pass_files = false, when = "commit", timeout_s = 120, max_output_lines = 120 },
+    { name = "gerenuk", cmd = "gerenuk run -- -q -o addopts= -m 'not integration'", pass_files = false, when = "commit", timeout_s = 120, max_output_lines = 120 },
     # `madoqua check` only (poe check):
     { name = "pytest", cmd = "pytest -q --tb=short", pass_files = false, when = "full", max_output_lines = 120 },
     { name = "pysentry", cmd = "uvx pysentry-rs .", pass_files = false, when = "full", blocking = false },

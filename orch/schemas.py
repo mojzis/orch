@@ -65,6 +65,7 @@ _CHECKER = {
 REVIEW = _obj(_CHECKER)
 QA = _obj(_CHECKER)
 COMBINED = _obj(_CHECKER)
+SPECIALIST = _obj(_CHECKER)  # a planned role: same shape, triaged the same
 VERIFY = _obj(
     _CHECKER
     | {
@@ -144,6 +145,7 @@ SCHEMAS: dict[str, dict[str, Any]] = {
     "triage": TRIAGE,
     "learnings": LEARNINGS,
     "probe": PROBE,
+    "specialist": SPECIALIST,
 }
 
 OUTLINE_PHASE = _obj(
@@ -158,9 +160,16 @@ OUTLINE_PHASE = _obj(
         "approach": STR,
         "reason": STR,
         "set": STRS,  # role.key=value, each needs the reason above
+        "roles": STRS,  # planned roles (orch/roles.py) that check this phase
     }
 )
-OUTLINE = _obj({"phases": {"type": "array", "items": OUTLINE_PHASE}})
+NEW_ROLE = _obj({"name": STR, "question": STR, "when": STR, "instructions": STR})
+OUTLINE = _obj(
+    {
+        "phases": {"type": "array", "items": OUTLINE_PHASE},
+        "new_roles": {"type": "array", "items": NEW_ROLE},
+    }
+)
 
 REVIEW_FINDING = _obj(
     {"id": STR, "blocking": {"type": "boolean"}, "title": STR, "detail": STR}

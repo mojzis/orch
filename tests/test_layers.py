@@ -47,8 +47,10 @@ def test_default_full_scenario_resolves(layers: L.Layers) -> None:
     sc, rows = L.describe(layers, "full")
     assert (sc.steps[0], sc.steps[-1]) == ("brief", "record")
     got = {r["role"]: (r["model"], r["tools"]) for r in rows}
-    assert got["dev"] == ("sonnet", "all")
+    assert got["dev"] == ("opus", "all")
     assert got["review"] == ("opus", "Read,Grep,Glob,Bash")
+    effort = {r["role"]: r["effort"] for r in rows}
+    assert (effort["dev"], effort["fix"]) == ("low", "low")
 
 
 def test_layers_override_in_order(layers: L.Layers) -> None:

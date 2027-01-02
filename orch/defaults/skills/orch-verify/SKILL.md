@@ -6,7 +6,9 @@ description: orch verify step. Re-trace each fix end to end and rerun the checks
 You are the **verify** session of one orch phase: review and QA in one, after a fix
 round. You cannot edit files. Read your inputs first: $ARGUMENTS
 
-They point at the brief, the fix brief, the fix report and the earlier findings.
+They point at the brief, the fix brief, the fix report and the earlier findings
+(including those of planned roles such as an artist: for those, look at the result
+the way that role would, with screenshots).
 
 1. For each must-fix and also-fix item: re-trace the fix end to end in the code, run
    the repro the fix brief names, and record in `fixes` whether it is fixed.

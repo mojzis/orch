@@ -13,7 +13,7 @@ import tempfile
 import threading
 from collections.abc import Callable, Generator
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, NoReturn
@@ -23,6 +23,7 @@ import yaml
 from orch import claude, gitops, live, pr, render, store
 from orch import home as H
 from orch import layers as L
+from orch import roles as R
 from orch import state as S
 from orch.errors import ConfigError, OrchError
 from orch.gate import GateResult, GateSpec, run_gate, waived_in_brief
@@ -507,7 +508,7 @@ def check_and_fix(
     pdir = run.repo.phase_dir(ph.dirname)
     brief = pdir / "brief.md"
     if sc.has("review_qa"):
-        reports = review_qa(run, ph, checks)
+        reports = parallel_checks(run, ph, ["review", "qa", *role_keys(ph)], checks)
     else:
         reports = {
             "combined": worker(
@@ -518,6 +519,8 @@ def check_and_fix(
                 _checker_inputs(run, ph, "combined", checks),
             )
         }
+        if role_keys(ph):
+            reports |= parallel_checks(run, ph, role_keys(ph), checks)
 
     rnd = 0  # rounds replay from done_steps on resume, so count locally
     while True:
@@ -623,16 +626,27 @@ def gate_loop(run: Run, ph: S.Phase, after: str) -> None:
         worker(run, ph, rkey, "fix", _fix_inputs(run, ph, brief_path))
 
 
-def review_qa(run: Run, ph: S.Phase, checks: list[dict[str, Any]]) -> dict[str, Any]:
-    """Review and QA in parallel, each in its own detached worktree."""
-    todo = [r for r in ("review", "qa") if r not in ph.done_steps]
+ROLE_KEY = "role-"
+
+
+def role_keys(ph: S.Phase) -> list[str]:
+    """Step keys of the phase's planned roles (orch/roles.py)."""
+    return [f"{ROLE_KEY}{name}" for name in ph.roles]
+
+
+def parallel_checks(
+    run: Run, ph: S.Phase, keys: list[str], checks: list[dict[str, Any]]
+) -> dict[str, Any]:
+    """Review, QA and the planned roles in parallel, each in its own detached
+    worktree."""
+    todo = [k for k in keys if k not in ph.done_steps]
     if todo:
         # the worktree is made from HEAD: run files in the repo must be committed
-        for r in todo:
-            _write_inputs(run, ph, r, _checker_inputs(run, ph, r, checks))
+        for k in todo:
+            _write_inputs(run, ph, k, _check_inputs(run, ph, k, checks))
         run.save()
-        _commit_orch(run, f"orch: phase {ph.n} before review/qa")
-        with ThreadPoolExecutor(max_workers=2) as pool:
+        _commit_orch(run, f"orch: phase {ph.n} before {'/'.join(todo)}")
+        with ThreadPoolExecutor(max_workers=len(todo)) as pool:
             futures = {r: pool.submit(_in_worktree, run, ph, r, checks) for r in todo}
             errors: list[StopRun] = []
             for f in futures.values():
@@ -644,13 +658,11 @@ def review_qa(run: Run, ph: S.Phase, checks: list[dict[str, Any]]) -> dict[str, 
                     errors.append(StopRun(S.FAILED, str(e)))
             if errors:
                 raise min(errors, key=lambda e: STOP_RANK.get(e.status, 99))
-    return {r: store.read_json(_report_path(run, ph, r)) for r in ("review", "qa")}
+    return {k: store.read_json(_report_path(run, ph, k)) for k in keys}
 
 
-def _in_worktree(
-    run: Run, ph: S.Phase, role: str, checks: list[dict[str, Any]]
-) -> None:
-    wt = Path(tempfile.mkdtemp(prefix=f"orch-{role}-"))
+def _in_worktree(run: Run, ph: S.Phase, key: str, checks: list[dict[str, Any]]) -> None:
+    wt = Path(tempfile.mkdtemp(prefix=f"orch-{_safe(key)}-"))
     wt.rmdir()
     gitops.add_worktree(run.root, wt)
     try:
@@ -661,9 +673,14 @@ def _in_worktree(
             if proc.returncode != 0:
                 tail = (proc.stdout + proc.stderr).strip()[-500:]
                 raise StopRun(
-                    S.FAILED, f"setup_cmd `{cmd}` failed in a {role} worktree: {tail}"
+                    S.FAILED, f"setup_cmd `{cmd}` failed in a {key} worktree: {tail}"
                 )
-        worker(run, ph, role, role, _checker_inputs(run, ph, role, checks), cwd=wt)
+        inputs = _check_inputs(run, ph, key, checks)
+        if key.startswith(ROLE_KEY):
+            role = _role_def(run, key)
+            worker(run, ph, key, "specialist", inputs, cwd=wt, settings=role.settings)
+        else:
+            worker(run, ph, key, key, inputs, cwd=wt)
     finally:
         gitops.remove_worktree(run.root, wt)
         shutil.rmtree(wt, ignore_errors=True)
@@ -943,9 +960,11 @@ def worker(  # noqa: PLR0913 -- the step's identity plus where it runs
     inputs: str,
     *,
     cwd: Path | None = None,
+    settings: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """A fresh session. Retried once on a crash or bad output."""
-    rep = _step(run, ph, key, role, inputs, cwd=cwd)
+    """A fresh session. Retried once on a crash or bad output. `settings` (a
+    planned role's model, effort, budget) win over every layer but the task's."""
+    rep = _step(run, ph, key, role, inputs, cwd=cwd, settings=settings)
     if found := credential_failures(rep):
         _pause_for_credentials(run, ph, key, found, resumable=cwd is None)
     return rep
@@ -1005,6 +1024,7 @@ def _step(  # noqa: PLR0913 -- one place that runs every session
     *,
     cwd: Path | None,
     check: Callable[[dict[str, Any]], str] | None = None,
+    settings: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     if key in ph.done_steps:
         return store.read_json(_report_path(run, ph, key))
@@ -1014,6 +1034,7 @@ def _step(  # noqa: PLR0913 -- one place that runs every session
     res = L.resolve_role(
         run.layers, L.load_scenario(run.layers, run.scenario_of(ph)), role, run.task(ph)
     )
+    cfg = _with_settings(res, settings or {})
     schema = SCHEMAS[role]
     attempts = 0
     retry_sid: str | None = None
@@ -1034,11 +1055,11 @@ def _step(  # noqa: PLR0913 -- one place that runs every session
             live.tracking(
                 run.repo.base,
                 str(sid),
-                live_info(run, (ph.n, ph.slug), (key, role), res.config),
+                live_info(run, (ph.n, ph.slug), (key, role), cfg),
             ),
         ):
             r = claude.run_session(
-                res.config,
+                cfg,
                 run.rel(inputs_path),
                 cwd or run.root,
                 schema=schema,
@@ -1047,9 +1068,7 @@ def _step(  # noqa: PLR0913 -- one place that runs every session
                 prev_cost=_prev_cost(ph, key, sid),
                 add_dirs=run.add_dirs(),
             )
-            _record_session(
-                run, ph, (key, role), r, cfg=res.config, cwd=cwd or run.root
-            )
+            _record_session(run, ph, (key, role), r, cfg=cfg, cwd=cwd or run.root)
         if INTERRUPTED.is_set():
             _keep_finished(run, ph, (key, pkey, role), r, checked=check is not None)
         with _LOCK:
@@ -1067,7 +1086,7 @@ def _step(  # noqa: PLR0913 -- one place that runs every session
             )
             retry_sid = r.session_id  # same role and schema: the cache holds
             continue
-        _stop_unless_retryable(run, ph, pkey, r, res.config)
+        _stop_unless_retryable(run, ph, pkey, r, cfg)
         if r.error_kind == "bad_output" or role in ("dev", "fix"):
             # ask the same session for its report rather than redoing the work
             retry_sid = r.session_id
@@ -1081,6 +1100,17 @@ def _step(  # noqa: PLR0913 -- one place that runs every session
         run, ph, key, role=role, session=r.session_id, cost=r.cost_delta, report=report
     )
     return report
+
+
+def _with_settings(
+    res: L.RoleResolution, settings: dict[str, Any]
+) -> claude.StepConfig:
+    keep = {
+        k: v
+        for k, v in settings.items()
+        if not res.sources.get(k, "").startswith(("task", "cli"))
+    }
+    return replace(res.config, **keep) if keep else res.config
 
 
 def _keep_finished(
@@ -1420,6 +1450,31 @@ def _write_checks(run: Run, ph: S.Phase, checks: list[dict[str, Any]]) -> None:
     store.write_text(pdir / "checks.md", body)
 
 
+def _role_def(run: Run, key: str) -> R.Role:
+    return R.load_snapshot(run.repo.run_dir / "roles", key.removeprefix(ROLE_KEY))
+
+
+def _check_inputs(run: Run, ph: S.Phase, key: str, checks: list[dict[str, Any]]) -> str:
+    if not key.startswith(ROLE_KEY):
+        return _checker_inputs(run, ph, key, checks)
+    role = _role_def(run, key)
+    return render.inputs_md(
+        f"Inputs for the {role.name} role: phase {ph.n}, {ph.title or ph.slug}",
+        [
+            ("Your role", run.rel(run.repo.run_dir / "roles" / f"{role.name}.md")),
+            *_base_items(run, ph),
+            *_report_items(run, ph, _dev_keys(ph)),
+        ],
+        {
+            "The question you answer": role.question,
+            "Phase base commit": f"`{ph.base}`; this phase's diff: "
+            f"`git diff {ph.base}..HEAD`",
+            "Finding ids": f"`{role.name}-1`, `{role.name}-2`, ...; preexisting "
+            f"`{role.name}-p1`, ...",
+        },
+    )
+
+
 def _checker_inputs(
     run: Run, ph: S.Phase, role: str, checks: list[dict[str, Any]]
 ) -> str:
@@ -1442,7 +1497,8 @@ def _checker_inputs(
 def _triage_inputs(run: Run, ph: S.Phase, reports: dict[str, Any], rnd: int) -> str:
     keys = [f"verify#{rnd}"] if rnd else list(reports)
     if rnd:  # the findings verify re-checked
-        keys += [k for k in ("review", "qa", "combined") if k in ph.done_steps]
+        checkers = ("review", "qa", "combined", *role_keys(ph))
+        keys += [k for k in checkers if k in ph.done_steps]
         keys += [f"fix#{rnd}"]
     return render.inputs_md(
         f"Inputs for triage: phase {ph.n}, round {rnd + 1}",
@@ -1464,7 +1520,7 @@ def _fix_inputs(run: Run, ph: S.Phase, fix_brief: Path) -> str:
 
 
 def _verify_inputs(run: Run, ph: S.Phase, fix_brief: Path, rnd: int) -> str:
-    keys = ["review", "qa", "combined", f"fix#{rnd}"]
+    keys = ["review", "qa", "combined", *role_keys(ph), f"fix#{rnd}"]
     if rnd > 1:
         keys.append(f"verify#{rnd - 1}")
     return render.inputs_md(

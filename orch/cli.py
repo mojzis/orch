@@ -16,9 +16,9 @@ from rich.table import Table
 from rich.text import Text
 from typer_agentic import agent_errors
 
+from orch import __version__, live, loop, migrate, planning
 from orch import home as H
 from orch import layers as L
-from orch import live, loop, migrate, planning
 from orch import state as S
 from orch.errors import OrchError
 from orch.repo import find_repo, init_repo
@@ -55,6 +55,28 @@ def _fail(e: OrchError) -> typer.Exit:
 
 def _task(sets: list[str] | None) -> L.TaskLayer:
     return L.TaskLayer(((("cli:--set"), L.parse_sets(sets or [])),))
+
+
+def _print_version(value: bool) -> None:
+    if value:
+        console.print(f"orch {__version__}", markup=False)
+        raise typer.Exit
+
+
+@app.callback()
+def _root(
+    _version: Annotated[
+        bool,
+        typer.Option(
+            "--version",
+            "-V",
+            callback=_print_version,
+            is_eager=True,
+            help="Print the version and exit.",
+        ),
+    ] = False,
+) -> None:
+    pass
 
 
 @app.command()
