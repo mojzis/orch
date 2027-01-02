@@ -163,6 +163,8 @@ A scenario is a small file: the steps in order, and for each step its template, 
 | real-data | full, plus the probe before record | Phases that touch real data or paid APIs |
 | spike | brief → dev on a throwaway branch → findings report | An open question later phases depend on |
 
+`lean` is new and unmeasured. Its fix carries on in dev's session (a fresh one when a gate repair changed the code since, or when dev's session can no longer be resumed). Whether that saves money depends on the prompt cache still holding after the gate and review: compare `fix#1`'s input tokens with a fresh fix on the first real run.
+
 A scenario can extend another and change only what differs, for example `extends = "full"`, a different QA template and one extra step. A step can also carry `extra`: a few lines of task-specific instructions passed to its template, such as "also open the CSV export in LibreOffice".
 
 ### Templates are skills

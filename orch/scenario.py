@@ -91,6 +91,11 @@ def validate(s: Scenario) -> None:
             len(checked) <= 1,
             "pick one of review_qa, review_combined and review_lean",
         ),
+        (
+            "review_lean" not in s.steps
+            or not {"add_checks", "triage", "verify"} & set(s.steps),
+            "review_lean has no add_checks, triage or verify: dev fixes its findings",
+        ),
         (s.steps[-1:] == ("record",), "every phase ends with record"),
         (
             "triage" not in s.steps or "fix" in s.steps,

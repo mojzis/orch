@@ -8,7 +8,9 @@ import pytest
 
 from orch import loop
 from orch import state as S
+from orch.errors import ConfigError
 from orch.repo import Repo
+from orch.scenario import STEP_ORDER, Scenario, validate
 
 from .conftest import FakeClaude
 from .helpers import DEV_OK, LEARN, checker, dev, finding, make_project, run_dir
@@ -87,3 +89,38 @@ def test_the_resumed_fix_costs_only_its_own_turn(
     st = _run(make_project(tmp_path, phases=1))
     costs = {r.key: round(r.cost, 4) for r in st.phases[0].sessions}
     assert (costs["dev"], costs["fix#1"]) == (0.01, 0.01)
+
+
+def test_a_lost_dev_session_falls_back_to_a_fresh_fix(
+    tmp_path: Path, fc: FakeClaude
+) -> None:
+    fc.on("orch-lean-review", {"structured": checker("fix", finding("L1", "high"))})
+    lost = {"exit": 1, "stderr": "No conversation found with session ID"}
+    fc.on("orch-fix", lost, dev("fix.txt"))
+    st = _run(make_project(tmp_path, phases=1))
+    dev_sid = fc.calls("orch-dev")[0]["session"]
+    fixes = [(c["resume"], c["session"] == dev_sid) for c in fc.calls("orch-fix")]
+    assert (st.status, fixes) == (S.DONE, [(True, True), (False, False)])
+
+
+def test_after_a_gate_repair_the_fix_starts_fresh(
+    tmp_path: Path, fc: FakeClaude
+) -> None:
+    broken = dev("work.txt", {"write": "BROKEN", "content": "x"})
+    repair = dev("repair.txt", {"rm": "BROKEN"})
+    fc.on("orch-dev", broken)
+    fc.on("orch-fix", repair, dev("fix.txt"))
+    fc.on("orch-lean-review", {"structured": checker("fix", finding("L1", "high"))})
+    st = _run(make_project(tmp_path, phases=1))
+    assert (st.status, [c["resume"] for c in fc.calls("orch-fix")]) == (
+        S.DONE,
+        [False, False],
+    )
+
+
+@pytest.mark.parametrize("extra", ["add_checks", "triage", "verify"])
+def test_lean_review_refuses_the_full_scenarios_steps(extra: str) -> None:
+    steps = ["dev", "gate", extra, "review_lean", "fix", "record"]
+    order = [s for s in STEP_ORDER if s in steps]
+    with pytest.raises(ConfigError, match="review_lean has no"):
+        validate(Scenario("x", tuple(order)))

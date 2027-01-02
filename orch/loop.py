@@ -569,8 +569,10 @@ def check_and_fix(
                 else render.plain_fix_brief(reports, run.rel(brief), waived)
             )
             store.write_text(fix_brief, text)
-        # lean: the builder fixes its own findings, in its own context
-        keep = _dev_session(ph) if sc.has("review_lean") else None
+        # lean: the builder fixes its own findings, in its own context, unless a
+        # gate repair changed the code since dev's last turn
+        repaired = any(k.startswith("repair[dev]") for k in ph.done_steps)
+        keep = _dev_session(ph) if sc.has("review_lean") and not repaired else None
         worker(
             run, ph, f"fix#{rnd}", "fix", _fix_inputs(run, ph, fix_brief), resume=keep
         )
@@ -1055,10 +1057,11 @@ def _step(  # noqa: PLR0913 -- one place that runs every session
     cfg = _with_settings(res, settings or {})
     schema = SCHEMAS[role]
     attempts = 0
-    retry_sid: str | None = resume_sid
+    retry_sid: str | None = None
+    borrowed = resume_sid  # another step's session to carry on in, if it still can
     while True:
         attempts += 1
-        carry_on = retry_sid or run.st.pending.get(pkey)
+        carry_on = retry_sid or run.st.pending.get(pkey) or borrowed
         resume = bool(carry_on)
         sid = carry_on or claude.new_session_id()
         with _LOCK:
@@ -1105,7 +1108,13 @@ def _step(  # noqa: PLR0913 -- one place that runs every session
             retry_sid = r.session_id  # same role and schema: the cache holds
             continue
         _stop_unless_retryable(run, ph, pkey, r, cfg)
-        if r.error_kind == "bad_output" or role in ("dev", "fix"):
+        if borrowed and r.session_id == borrowed and r.error_kind != "bad_output":
+            # the borrowed session could not carry on (another machine, a cleared
+            # store): retry in a fresh one
+            borrowed = retry_sid = None
+            with _LOCK:
+                run.st.pending.pop(pkey, None)
+        elif r.error_kind == "bad_output" or role in ("dev", "fix"):
             # ask the same session for its report rather than redoing the work
             retry_sid = r.session_id
         if attempts >= 2:  # noqa: PLR2004 -- one retry, then stop
