@@ -734,8 +734,8 @@ resolution-markers = [
     "python_full_version < '3.11.5'",
 ]
 dependencies = [
-    { name = "markdown" },
-    { name = "pyyaml" },
+    { name = "markdown", marker = "python_full_version < '3.11.5'" },
+    { name = "pyyaml", marker = "python_full_version < '3.11.5'" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/f3/fe/ac50ee24a80a1b344e643f6fb626063cc7041b978cd1dd9a7f9963ae1cd1/pymdown_extensions-12.3.tar.gz", hash = "sha256:a7f2a4e0bc60c6e6babfa7922cfb3b01cd640eb00fb208f3c582e12bae00ea67", size = 870532, upload-time = "2026-10-14T22:40:43.252Z" }
 wheels = [
@@ -750,8 +750,8 @@ resolution-markers = [
     "python_full_version >= '3.11.5'",
 ]
 dependencies = [
-    { name = "markdown" },
-    { name = "pyyaml" },
+    { name = "markdown", marker = "python_full_version >= '3.11.5'" },
+    { name = "pyyaml", marker = "python_full_version >= '3.11.5'" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/47/b0/c98e5189398dc14ad3fa7d8762bed345d9178a6a3a37e2f6bdfb7cce8f53/pymdown_extensions-13.1.tar.gz", hash = "sha256:e1ecec373677483b7324a47e5b4bf2e0c6614fe8dcdab1dcc6a05ecefd9b527d", size = 897600, upload-time = "2026-11-11T14:08:38.819Z" }
 wheels = [
@@ -1134,11 +1134,11 @@ wheels = [
 
 [[package]]
 name = "zorilla"
-version = "0.2.9"
+version = "0.2.14"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/ad/3f/4b0060d875b671fa149bcacd2a22387fb5986cf9cb34efd7d6e2d7356fe0/zorilla-0.2.9.tar.gz", hash = "sha256:a52ad58e5f0f1e25afa7684e8ca6f29c01c291125bc194cd25961cd0a6bb7877", size = 165052, upload-time = "2026-12-13T23:58:14.691Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/78/24/fad5702e2b3e298fc84e08b12597a5bb98de5a119cda8a45dbaf95bde21e/zorilla-0.2.14.tar.gz", hash = "sha256:8b4ead4e8620ae5ccb2e162bb6bc9ff8e0cb88bcf1ec69314a171530210fec77", size = 200548, upload-time = "2027-01-02T12:01:00.81Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/30/08/3f54295838a6310c7d542265d1f2dd58dbbd5331d6ad839fb46aff4a7c46/zorilla-0.2.9-py3-none-macosx_11_0_arm64.whl", hash = "sha256:ac2530e4f3307f36304b546019597e320340729514697fdc35330edeb4a0c6cb", size = 1218859, upload-time = "2026-12-13T23:58:10.61Z" },
-    { url = "https://files.pythonhosted.org/packages/6b/e4/448471e1dffaf80fdb15747fd046552bf4d83493a58efb05fb564ba76d3a/zorilla-0.2.9-py3-none-manylinux_2_28_x86_64.whl", hash = "sha256:6f98ac11f1edb7d92c1180f795fff872e7af07d84c61818d66e6229c4a38346c", size = 1419407, upload-time = "2026-12-13T23:58:11.955Z" },
-    { url = "https://files.pythonhosted.org/packages/7e/79/005ffd72eec2833d0a5e4ee74cbb69ac1a2b8b3c99271f145982b57dbf9a/zorilla-0.2.9-py3-none-win_amd64.whl", hash = "sha256:656bacdd13975fbee4a3128909c19be474c5e8b3177b97087875751b11159ce7", size = 1289322, upload-time = "2026-12-13T23:58:13.243Z" },
+    { url = "https://files.pythonhosted.org/packages/7b/05/e25d67bfb77075ddcff6a2d43ad1a95293fbafc4c79c66c2fcd28be5148a/zorilla-0.2.14-py3-none-macosx_10_12_universal2.macosx_10_12_x86_64.macosx_11_0_arm64.whl", hash = "sha256:a5b1ff2cda1c0e8dd33b00669cc9be00c3ded02d9c2d8b9f0cc1ed6a4e19a46e", size = 2682019, upload-time = "2027-01-02T12:00:55.535Z" },
+    { url = "https://files.pythonhosted.org/packages/02/3f/70a4b44474ef8804fd3360d0e80adc6303a351cbab21bee1c8de09e697ab/zorilla-0.2.14-py3-none-manylinux_2_28_x86_64.whl", hash = "sha256:fb6a814bdb77b2987205388b54d2f391c96435e73b12bfa953fc812adb7d4468", size = 1495653, upload-time = "2027-01-02T12:00:57.627Z" },
+    { url = "https://files.pythonhosted.org/packages/17/9d/ade526756455d77e363f34997ea29eadcddd454d0b5d48871531beef9a6c/zorilla-0.2.14-py3-none-win_amd64.whl", hash = "sha256:5ba9a610a21185f5c3e5dbe134993d6e74d7fcffa17e4ef184893c1fd99f9d5f", size = 1365160, upload-time = "2027-01-02T12:00:59.29Z" },
 ]
