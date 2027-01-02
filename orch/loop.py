@@ -602,7 +602,7 @@ def gate_loop(run: Run, ph: S.Phase, after: str) -> None:
                 GateSpec.from_config(run.config),
                 ph.base or "HEAD",
                 _waived_tests(run, ph),
-                log=_report_path(run, ph, key).with_suffix(".log"),
+                log=_gate_log(run, ph, key),
             )
             _stop_if_interrupted(f"gate[{after}]")  # a gate cut short proves nothing
             res = g.to_dict()
@@ -1412,25 +1412,35 @@ def _last_gate(ph: S.Phase) -> str | None:
     return gates[-1] if gates else None
 
 
+def _gate_log(run: Run, ph: S.Phase, key: str) -> Path:
+    """The gate's full output, beside its report. `.txt`, not `.log`: repos often
+    ignore `*.log`, and an in-repo run must commit it for worktree checkers."""
+    return _report_path(run, ph, key).with_suffix(".out.txt")
+
+
 def _gate_section(run: Run, ph: S.Phase) -> dict[str, str]:
     """Where the last gate's full output is, so checkers read it instead of
-    running the whole suite again (one suite run per commit, done by orch)."""
+    running the whole suite again (one suite run per commit, done by orch).
+    Nothing when there is no log to read: then checkers run what they need."""
     key = _last_gate(ph)
     if key is None:
         return {}
     res = store.read_json(_report_path(run, ph, key))
-    if not res.get("cmd"):
+    log = _gate_log(run, ph, key)
+    if not res.get("cmd") or not log.is_file():
         return {}
     done = "passed" if res.get("returncode") == 0 else f"exited {res.get('returncode')}"
-    head = str(res.get("head") or "")[:10] or "the phase's last commit"
-    where = f"Full output: `{run.rel(Path(res['log']))}`. " if res.get("log") else ""
+    head = str(res.get("head") or "")[:10] or "the phase's last code commit"
     return {
-        "Gate already ran": f"orch's gate ran `{res['cmd']}` on `{head}` and it "
-        f"{done} in {res.get('seconds', 0)}s. {where}Read that instead of running the "
-        "command again. Do not re-run the full test suite or the gate command: run "
-        "targeted tests (one file, one test), the checks you were given, and one-off "
-        "scripts. Run the full suite only for a result the log does not show, and "
-        "say why in your report."
+        "Gate already ran": (
+            f"orch's gate ran `{res['cmd']}` on the last code commit (`{head}`; "
+            f"later commits only touch orch's files) and it {done} in "
+            f"{res.get('seconds', 0)}s. Full output: `{run.rel(log)}`. Read that "
+            "instead of running the command again. Do not re-run the full test "
+            "suite or the gate command: run targeted tests (one file, one test), "
+            "the checks you were given, and one-off scripts. Run the full suite "
+            "only for a result the log does not show, and say why in your report."
+        )
     }
 
 

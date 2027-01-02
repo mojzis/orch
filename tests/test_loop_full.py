@@ -309,9 +309,9 @@ def test_checkers_read_the_gate_log_instead_of_rerunning(
     _run(project)
     pdir = run_dir(project) / "phases/01-p1"
     qa_inputs = (pdir / "inputs/qa.md").read_text()
-    log = pdir / "reports/gate-dev-0.log"
+    log = pdir / "reports/gate-dev-0.out.txt"
     assert (
         "## Gate already ran" in qa_inputs,
-        "gate-dev-0.log" in qa_inputs,
+        "gate-dev-0.out.txt" in qa_inputs,
         log.read_text().startswith("$ test ! -f BROKEN"),
     ) == (True, True, True)

@@ -21,7 +21,7 @@ TEST_FN_RE = re.compile(r"^\s*(?:async\s+)?def\s+(test_\w+)")
 WAIVED_HEADING_RE = re.compile(r"^#+\s*deleted tests\s*$", re.I)
 WAIVED_ITEM_RE = re.compile(r"^\s*[-*]\s+(?:`([^`]+)`|(\S+))")
 OUTPUT_TAIL = 4000
-LOG_TAIL = 200_000  # the log file keeps this much of the end of the output
+LOG_TAIL = 100_000  # the log file keeps this much of the end of the output
 
 
 @dataclass
@@ -34,7 +34,7 @@ class GateResult:
     waived: list[str] = field(default_factory=list)  # deletions that were allowed
     head: str = ""  # the commit the gate ran on
     seconds: float = 0.0  # wall time of the gate command
-    log: str = ""  # full output of the gate command, written for later steps
+    log: str = ""  # file name of the command's full output, next to the report
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -173,7 +173,14 @@ def run_gate(
     seconds = round(time.monotonic() - started, 1)
     if log is not None and gate_cmd:
         log.parent.mkdir(parents=True, exist_ok=True)
-        log.write_text(f"$ {gate_cmd}\n# exit {code}, {seconds}s\n\n{full[-LOG_TAIL:]}")
+        cut = (
+            f"# (first {len(full) - LOG_TAIL} characters cut)\n"
+            if len(full) > LOG_TAIL
+            else ""
+        )
+        log.write_text(
+            f"$ {gate_cmd}\n# exit {code}, {seconds}s\n{cut}\n{full[-LOG_TAIL:]}"
+        )
     violations = diff_violations(
         cwd, base, list(spec.test_globs), list(spec.protected), dirty, waived=waived
     )
@@ -186,5 +193,5 @@ def run_gate(
         waived=list(waived),
         head=gitops.head(cwd),
         seconds=seconds,
-        log=str(log) if log is not None and gate_cmd else "",
+        log=log.name if log is not None and gate_cmd else "",
     )
