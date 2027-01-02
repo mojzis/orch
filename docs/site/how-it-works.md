@@ -54,6 +54,7 @@ a reason:
 | --- | --- |
 | `full` | The default, most phases |
 | `small` | Low-risk phases: docs, config, one module |
+| `lean` | Being tried: dev, one independent reviewer aimed at the risks dev names, then dev fixes its own findings |
 | `ui` | Phases that change pages; QA drives a browser |
 | `real-data` | Phases that touch real data or paid APIs |
 | `spike` | An open question that later phases depend on |

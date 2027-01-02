@@ -51,6 +51,8 @@ DEV = _obj(
         "real_run": STR,
         "deviations": STRS,
         "unresolved_issues": STRS,
+        # the riskiest parts of the change, most first: the reviewer's brief
+        "review_focus": STRS,
     }
 )
 FIX = DEV
@@ -65,6 +67,7 @@ _CHECKER = {
 REVIEW = _obj(_CHECKER)
 QA = _obj(_CHECKER)
 COMBINED = _obj(_CHECKER)
+LEAN_REVIEW = _obj(_CHECKER)
 SPECIALIST = _obj(_CHECKER)  # a planned role: same shape, triaged the same
 VERIFY = _obj(
     _CHECKER
@@ -140,6 +143,7 @@ SCHEMAS: dict[str, dict[str, Any]] = {
     "review": REVIEW,
     "qa": QA,
     "combined": COMBINED,
+    "lean_review": LEAN_REVIEW,
     "verify": VERIFY,
     "add_checks": ADD_CHECKS,
     "triage": TRIAGE,

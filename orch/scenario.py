@@ -15,12 +15,16 @@ STEP_ORDER = (
     "add_checks",
     "review_qa",
     "review_combined",
+    "review_lean",
     "triage",
     "fix",
     "verify",
     "probe",
     "record",
 )
+
+# Steps where a session other than dev checks dev's work; a scenario has one.
+CHECK_STEPS = ("review_qa", "review_combined", "review_lean")
 
 # Session roles and the step they belong to. `review_qa` runs two sessions.
 ROLES = (
@@ -33,6 +37,7 @@ ROLES = (
     "review",
     "qa",
     "combined",
+    "lean_review",  # the lean scenario's one bounded reviewer
     "triage",
     "fix",
     "verify",
@@ -78,13 +83,13 @@ def validate(s: Scenario) -> None:
             "the gate runs right after dev (it runs after fix automatically)",
         ),
         (
-            "review_qa" in s.steps or "review_combined" in s.steps,
-            "dev's work is checked by a different session (review_qa or "
-            "review_combined)",
+            len(checked := [x for x in CHECK_STEPS if x in s.steps]) >= 1,
+            "dev's work is checked by a different session (review_qa, "
+            "review_combined or review_lean)",
         ),
         (
-            not ("review_qa" in s.steps and "review_combined" in s.steps),
-            "pick one of review_qa and review_combined",
+            len(checked) <= 1,
+            "pick one of review_qa, review_combined and review_lean",
         ),
         (s.steps[-1:] == ("record",), "every phase ends with record"),
         (

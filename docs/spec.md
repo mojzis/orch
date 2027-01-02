@@ -158,6 +158,7 @@ A scenario is a small file: the steps in order, and for each step its template, 
 | --- | --- | --- |
 | full | brief → dev → gate → add checks → review ‖ QA → triage → fix → verify → record | The default, most phases |
 | small | brief → dev → gate → one combined review and QA → fix → gate → record | Low-risk phases: docs, config, one module |
+| lean | brief → dev → gate → one independent review of dev's `review_focus` (≤12 confirmed findings, no nits) → dev's own session fixes them → gate → record | Being tried on small features; one builder keeps its context, as in a hand-run session |
 | ui | full, with QA driving a browser at desktop and phone width | Phases that change pages |
 | real-data | full, plus the probe before record | Phases that touch real data or paid APIs |
 | spike | brief → dev on a throwaway branch → findings report | An open question later phases depend on |

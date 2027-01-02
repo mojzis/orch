@@ -46,6 +46,11 @@ DEFAULT_ROLES: dict[str, dict[str, Any]] = {
     "review": {"template": "orch-review", "tools": READ_BASH_TOOLS, "model": STRONG},
     "qa": {"template": "orch-qa", "tools": READ_BASH_TOOLS, "model": MID},
     "combined": {"template": "orch-combined", "tools": READ_BASH_TOOLS, "model": MID},
+    "lean_review": {
+        "template": "orch-lean-review",
+        "tools": READ_BASH_TOOLS,
+        "model": STRONG,
+    },
     "triage": {"template": "orch-triage", "tools": READ_BASH_TOOLS, "model": STRONG},
     "fix": {"template": "orch-fix", "tools": None, "model": STRONG, "effort": "low"},
     "verify": {"template": "orch-verify", "tools": READ_BASH_TOOLS, "model": MID},

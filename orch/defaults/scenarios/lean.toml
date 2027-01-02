@@ -1,0 +1,2 @@
+description = "Try first on small features (new): one builder and one bounded reviewer. brief, dev, gate, one independent review of dev's riskiest parts, dev fixes its own findings, gate, record. No add checks, triage, separate QA or verify."
+steps = ["brief", "dev", "gate", "review_lean", "fix", "record"]
